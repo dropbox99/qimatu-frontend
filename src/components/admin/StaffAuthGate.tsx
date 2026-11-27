@@ -26,6 +26,7 @@ import {
   type AdminRoute,
   type RolePermissions,
 } from "@/utils/permissions";
+import { AdminShellSkeleton } from "@/components/ui/Skeleton";
 import WaiterFeedbackDrawer from "./WaiterFeedbackDrawer";
 
 interface StaffContextValue {
@@ -157,11 +158,7 @@ export default function StaffAuthGate({
   }
 
   if (authState === "loading") {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-        Checking staff session...
-      </div>
-    );
+    return <AdminShellSkeleton />;
   }
 
   if (authState === "unauthed" || !staff) {
@@ -213,11 +210,7 @@ export default function StaffAuthGate({
 
   const permissions = getRolePermissions(staff.role, staff.permissions);
   if (!canAccessRoute(staff.role, pathname, staff.permissions)) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-        Redirecting to your workspace...
-      </div>
-    );
+    return <AdminShellSkeleton />;
   }
 
   const visibleNavItems = NAV_ITEMS.filter((item) =>

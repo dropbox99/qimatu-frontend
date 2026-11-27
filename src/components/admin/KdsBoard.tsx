@@ -19,6 +19,7 @@ import {
   updateAdminOrderStatus,
 } from "@/services/admin.service";
 import { API_ENDPOINTS, NEXT_ORDER_STATUS, type OrderStatus } from "@/utils/constants";
+import { KdsBoardSkeleton } from "@/components/ui/Skeleton";
 import { useStaff } from "./StaffAuthGate";
 
 function canRoleCheckItem(role: string, prepStation: string): boolean {
@@ -30,12 +31,17 @@ function canRoleCheckItem(role: string, prepStation: string): boolean {
 export default function KdsBoard() {
   const { staff, permissions } = useStaff();
   const [orders, setOrders] = useState<OrderDetail[]>([]);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
-    const list = await fetchAdminOrders();
-    if (list) setOrders(list);
+    try {
+      const list = await fetchAdminOrders();
+      if (list) setOrders(list);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -101,6 +107,10 @@ export default function KdsBoard() {
       order.status !== "CANCELLED" &&
       !(order.status === "COMPLETED" && order.paymentStatus === "PAID")
   );
+
+  if (loading) {
+    return <KdsBoardSkeleton />;
+  }
 
   return (
     <div className="space-y-6">

@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { OrderDetail } from "@/model/order.model";
+import { OrderTrackerSkeleton } from "@/components/ui/Skeleton";
 import { fetchOrderByNumber, submitOrderTip } from "@/services/customer.service";
 import { API_ENDPOINTS, ORDER_TRACKER_STEPS } from "@/utils/constants";
 
@@ -87,11 +88,7 @@ export default function OrderTracker({ orderNumber }: { orderNumber: string }) {
   }
 
   if (!order) {
-    return (
-      <main className="flex min-h-screen items-center justify-center p-4 text-sm text-slate-500">
-        Loading order status...
-      </main>
-    );
+    return <OrderTrackerSkeleton />;
   }
 
   async function handleTipSubmit(e: React.FormEvent) {

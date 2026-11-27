@@ -15,6 +15,7 @@ import {
   updateMenuItem,
   type MenuItemFormPayload,
 } from "@/services/menu.service";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import { PREP_STATIONS, type PrepStation } from "@/utils/constants";
 import { useStaff } from "./StaffAuthGate";
 
@@ -38,6 +39,7 @@ export default function MenuManager() {
   const [items, setItems] = useState<AdminMenuItem[]>([]);
   const [modifierGroups, setModifierGroups] = useState<AdminModifierGroup[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
+  const [loading, setLoading] = useState(true);
 
   const [newCategoryName, setNewCategoryName] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -47,11 +49,15 @@ export default function MenuManager() {
   const [error, setError] = useState<string | null>(null);
 
   const loadMenu = useCallback(async () => {
-    const data = await fetchAdminMenu();
-    if (!data) return;
-    setCategories(data.categories);
-    setItems(data.items);
-    setModifierGroups(data.modifierGroups);
+    try {
+      const data = await fetchAdminMenu();
+      if (!data) return;
+      setCategories(data.categories);
+      setItems(data.items);
+      setModifierGroups(data.modifierGroups);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -209,6 +215,10 @@ export default function MenuManager() {
       )}
 
       {/* Category Filter Pills */}
+      {loading ? (
+        <TableRowsSkeleton rows={6} cols={5} />
+      ) : (
+      <>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -348,6 +358,8 @@ export default function MenuManager() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {/* Add / Edit Item Modal */}
       {modalOpen && (

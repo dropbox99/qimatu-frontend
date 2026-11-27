@@ -43,6 +43,7 @@ import type { PrintJobRecord } from "@/model/order.model";
 import { API_ENDPOINTS, type OrderType, type TableStatus } from "@/utils/constants";
 import { escapeHtml, svgToDataUrl } from "@/utils/common";
 import BillReceiptModal from "./BillReceiptModal";
+import { TablesGridSkeleton } from "@/components/ui/Skeleton";
 import { useStaff } from "./StaffAuthGate";
 
 interface ActiveQrModal {
@@ -79,6 +80,7 @@ export default function TablesManager() {
   const isCashier = staff.role === "CASHIER";
   const [zones, setZones] = useState<Zone[]>([]);
   const [tables, setTables] = useState<TableQr[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeTakeawayOrders, setActiveTakeawayOrders] = useState<ActiveTakeawayOrder[]>([]);
   const [takeaway, setTakeaway] = useState<TakeawayQr | null>(null);
   const [waiters, setWaiters] = useState<WaiterOption[]>([]);
@@ -110,23 +112,27 @@ export default function TablesManager() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadData = useCallback(async () => {
-    const data = await fetchAdminTables();
-    if (!data) return;
-    setZones(data.zones);
-    setTables(data.tables);
-    setActiveTakeawayOrders(data.activeTakeawayOrders ?? []);
-    setTakeaway(data.takeaway);
-    setWaiters(data.waiters ?? []);
-    setQrRotation(data.qrRotation ?? null);
+    try {
+      const data = await fetchAdminTables();
+      if (!data) return;
+      setZones(data.zones);
+      setTables(data.tables);
+      setActiveTakeawayOrders(data.activeTakeawayOrders ?? []);
+      setTakeaway(data.takeaway);
+      setWaiters(data.waiters ?? []);
+      setQrRotation(data.qrRotation ?? null);
 
-    setQrModal((prev) => {
-      if (!prev) return null;
-      if (prev.orderType === "TAKEAWAY") {
-        return { ...prev, qrUrl: data.takeaway.qrUrl, qrSvg: data.takeaway.qrSvg };
-      }
-      const updated = data.tables.find((t) => t.id === prev.tableId);
-      return updated ? { ...prev, qrUrl: updated.qrUrl, qrSvg: updated.qrSvg } : prev;
-    });
+      setQrModal((prev) => {
+        if (!prev) return null;
+        if (prev.orderType === "TAKEAWAY") {
+          return { ...prev, qrUrl: data.takeaway.qrUrl, qrSvg: data.takeaway.qrSvg };
+        }
+        const updated = data.tables.find((t) => t.id === prev.tableId);
+        return updated ? { ...prev, qrUrl: updated.qrUrl, qrSvg: updated.qrSvg } : prev;
+      });
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -371,6 +377,10 @@ export default function TablesManager() {
     selectedZoneId === "ALL"
       ? tables
       : tables.filter((t) => t.zoneId === selectedZoneId);
+
+  if (loading) {
+    return <TablesGridSkeleton />;
+  }
 
   return (
     <div className="space-y-6">

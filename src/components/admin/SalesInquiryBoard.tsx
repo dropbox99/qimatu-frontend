@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { KpiCardsSkeleton, TableRowsSkeleton } from "@/components/ui/Skeleton";
 import type { OrderInquiryResponse } from "@/model/inquiry.model";
 import { fetchOrderInquiry } from "@/services/inquiry.service";
 import {
@@ -20,17 +21,23 @@ export default function SalesInquiryBoard() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [orderReport, setOrderReport] = useState<OrderInquiryResponse | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const loadOrderInquiry = useCallback(async () => {
-    const data = await fetchOrderInquiry({
-      search,
-      status: orderStatus,
-      paymentStatus,
-      orderType,
-      dateFrom,
-      dateTo,
-    });
-    if (data) setOrderReport(data);
+    setLoading(true);
+    try {
+      const data = await fetchOrderInquiry({
+        search,
+        status: orderStatus,
+        paymentStatus,
+        orderType,
+        dateFrom,
+        dateTo,
+      });
+      if (data) setOrderReport(data);
+    } finally {
+      setLoading(false);
+    }
   }, [search, orderStatus, paymentStatus, orderType, dateFrom, dateTo]);
 
   useEffect(() => {
@@ -152,6 +159,13 @@ export default function SalesInquiryBoard() {
       </div>
 
       {/* Summary KPIs */}
+      {loading && !orderReport ? (
+        <>
+          <KpiCardsSkeleton count={4} />
+          <TableRowsSkeleton rows={6} cols={6} />
+        </>
+      ) : (
+        <>
       {orderReport && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -245,6 +259,8 @@ export default function SalesInquiryBoard() {
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </div>
   );
 }

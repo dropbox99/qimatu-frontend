@@ -23,6 +23,7 @@ import {
   updateRole,
   updateStaffUser,
 } from "@/services/staff.service";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import type { AdminRoute, RolePermissions } from "@/utils/permissions";
 import { useStaff } from "./StaffAuthGate";
 
@@ -110,6 +111,7 @@ export default function StaffManager() {
   const { staff: currentStaff } = useStaff();
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [users, setUsers] = useState<StaffAccount[]>([]);
+  const [loading, setLoading] = useState(true);
   const [roleFilterId, setRoleFilterId] = useState<string>("ALL");
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [showModalPassword, setShowModalPassword] = useState(false);
@@ -139,9 +141,13 @@ export default function StaffManager() {
   const [roleSubmitting, setRoleSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
-    const data = await fetchStaffUsers();
-    setRoles(data.roles);
-    setUsers(data.staff);
+    try {
+      const data = await fetchStaffUsers();
+      setRoles(data.roles);
+      setUsers(data.staff);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -438,6 +444,9 @@ export default function StaffManager() {
       </div>
 
       {/* Staff Accounts Table (with Unhashed Password Reveal for Admin) */}
+      {loading ? (
+        <TableRowsSkeleton rows={5} cols={6} />
+      ) : (
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500">
@@ -551,6 +560,7 @@ export default function StaffManager() {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Database Role Rules Reference */}
       {roles.length > 0 && (

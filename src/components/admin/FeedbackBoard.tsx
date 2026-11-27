@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, MessageSquare, ShoppingBag, User, Utensils } from "lucide-react";
+import { CardsGridSkeleton } from "@/components/ui/Skeleton";
 import type { CustomerInquiry } from "@/model/inquiry.model";
 import { fetchAdminInquiries } from "@/services/inquiry.service";
 import {
@@ -14,10 +15,15 @@ import {
 export default function FeedbackBoard() {
   const [statusFilter, setStatusFilter] = useState<InquiryStatus | "">("");
   const [inquiries, setInquiries] = useState<CustomerInquiry[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const loadFeedback = useCallback(async () => {
-    const list = await fetchAdminInquiries(statusFilter);
-    setInquiries(list);
+    try {
+      const list = await fetchAdminInquiries(statusFilter);
+      setInquiries(list);
+    } finally {
+      setLoading(false);
+    }
   }, [statusFilter]);
 
   useEffect(() => {
@@ -75,7 +81,9 @@ export default function FeedbackBoard() {
           ))}
         </div>
 
-        {inquiries.length === 0 ? (
+        {loading ? (
+          <CardsGridSkeleton count={4} />
+        ) : inquiries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
             <MessageSquare className="mx-auto h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">No guest feedbacks yet</p>

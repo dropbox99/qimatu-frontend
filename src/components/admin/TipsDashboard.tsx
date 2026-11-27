@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Coins, Heart, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useStaff } from "@/components/admin/StaffAuthGate";
+import { KpiCardsSkeleton, TableRowsSkeleton } from "@/components/ui/Skeleton";
 import type { TipAccumulationResponse } from "@/model/tip.model";
 import { fetchTipAccumulation } from "@/services/tip.service";
 
@@ -95,6 +96,13 @@ export default function TipsDashboard() {
       </div>
 
       {/* KPI Summary Cards */}
+      {loading && !data ? (
+        <div className="space-y-6">
+          <KpiCardsSkeleton count={3} />
+          <TableRowsSkeleton rows={5} cols={isWaiter ? 5 : 6} />
+        </div>
+      ) : (
+        <>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -225,6 +233,8 @@ export default function TipsDashboard() {
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }
