@@ -328,11 +328,15 @@ export default function StaffAuthGate({
         <div className="mx-auto max-w-6xl px-4 py-6">{children}</div>
         {permissions.canAccessDatabase && (
           <a
-            href="https://local.drizzle.studio"
+            href={process.env.NEXT_PUBLIC_DATABASE_STUDIO_URL || "https://local.drizzle.studio"}
             target="_blank"
             rel="noreferrer"
             className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg ring-1 ring-white/10 transition hover:scale-105 hover:bg-slate-800"
-            title="Open Drizzle Studio (run npm run db:studio in qimatu-backend)"
+            title={
+              process.env.NEXT_PUBLIC_DATABASE_STUDIO_URL
+                ? "Open Database Dashboard"
+                : "Open Drizzle Studio (run npm run db:studio in qimatu-backend)"
+            }
           >
             <Database className="h-4 w-4" />
             <span>Database</span>
