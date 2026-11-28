@@ -44,7 +44,6 @@ export interface StaffAccount extends StaffUser {
   roleId: string | null;
   roleName?: string | null;
   roleDescription?: string | null;
-  password: string | null;
   isActive: boolean;
   createdAt: string;
 }

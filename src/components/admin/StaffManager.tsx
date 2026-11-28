@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Check,
+  Copy,
   Eye,
   EyeOff,
   KeyRound,
   Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -89,6 +92,35 @@ const EMPTY_ROLE_PERMISSIONS: RolePermissions = {
   canRespondInquiries: false,
 };
 
+function generateStrongPassword(length = 16): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%&*-_";
+  const all = upper + lower + digits + symbols;
+
+  const bytes = new Uint32Array(length);
+  window.crypto.getRandomValues(bytes);
+
+  const chars: string[] = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    symbols[bytes[3] % symbols.length],
+  ];
+  for (let i = 4; i < length; i++) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  // Fisher-Yates shuffle
+  const shuffleBytes = new Uint32Array(chars.length);
+  window.crypto.getRandomValues(shuffleBytes);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = shuffleBytes[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
 function slugifyRoleCode(name: string): string {
   return name
     .trim()
@@ -113,8 +145,8 @@ export default function StaffManager() {
   const [users, setUsers] = useState<StaffAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [roleFilterId, setRoleFilterId] = useState<string>("ALL");
-  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [showModalPassword, setShowModalPassword] = useState(false);
+  const [passwordCopied, setPasswordCopied] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffAccount | null>(null);
@@ -158,10 +190,11 @@ export default function StaffManager() {
     const defaultRole = roles.find((r) => r.code === "SERVER") ?? roles[0];
     setEditingUser(null);
     setShowModalPassword(true);
+    setPasswordCopied(false);
     setForm({
       name: "",
       username: "",
-      password: "",
+      password: generateStrongPassword(16),
       roleId: defaultRole?.id ?? "",
       isActive: true,
     });
@@ -173,6 +206,7 @@ export default function StaffManager() {
     const fallbackRole = roles.find((r) => r.code === user.role);
     setEditingUser(user);
     setShowModalPassword(false);
+    setPasswordCopied(false);
     setForm({
       name: user.name,
       username: user.username,
@@ -184,8 +218,21 @@ export default function StaffManager() {
     setModalOpen(true);
   }
 
-  function toggleReveal(id: string) {
-    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  function handleGeneratePassword() {
+    const next = generateStrongPassword(16);
+    setForm((prev) => ({ ...prev, password: next }));
+    setShowModalPassword(true);
+    setPasswordCopied(false);
+  }
+
+  async function handleCopyPassword() {
+    if (!form.password.trim()) return;
+    try {
+      await navigator.clipboard.writeText(form.password);
+      setPasswordCopied(true);
+    } catch {
+      setError("Could not copy automatically. Please select and copy the password manually.");
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -453,14 +500,13 @@ export default function StaffManager() {
         </div>
       )}
 
-      {/* Staff Accounts Table (with Unhashed Password Reveal for Admin) */}
+      {/* Staff Accounts Table (Passwords are one-way hashed and never displayed) */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Staff Member</th>
               <th className="px-4 py-3">Username</th>
-              <th className="px-4 py-3">Password</th>
               <th className="px-4 py-3">Assigned Role</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
@@ -468,11 +514,10 @@ export default function StaffManager() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <TableBodySkeletonRows rows={5} cols={6} />
+              <TableBodySkeletonRows rows={5} cols={5} />
             ) : (
             visibleUsers.map((user) => {
                 const isSelf = user.id === currentStaff.id;
-                const isRevealed = Boolean(revealedIds[user.id]);
                 return (
                   <tr key={user.id} className={!user.isActive ? "bg-slate-50/70 opacity-65" : ""}>
                     <td className="px-4 py-3">
@@ -488,27 +533,6 @@ export default function StaffManager() {
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">
                       @{user.username}
-                    </td>
-                    <td className="px-4 py-3">
-                      {user.password ? (
-                        <div className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-800">
-                          <span>{isRevealed ? user.password : "••••••••"}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleReveal(user.id)}
-                            className="text-slate-400 hover:text-slate-700"
-                            title={isRevealed ? "Hide password" : "Show password"}
-                          >
-                            {isRevealed ? (
-                              <EyeOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs italic text-slate-400">Reset to reveal</span>
-                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -738,37 +762,87 @@ export default function StaffManager() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  {editingUser ? "Change Password (Optional)" : "Personal Password *"}
-                </label>
-                <div className="relative mt-1">
-                  <input
-                    type={showModalPassword ? "text" : "password"}
-                    required={!editingUser}
-                    minLength={4}
-                    maxLength={64}
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder={
-                      editingUser
-                        ? "Leave blank to keep current password"
-                        : "Enter password (min 4 chars)"
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 font-mono text-xs"
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {editingUser ? "Reset Password (Optional)" : "Personal Password *"}
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setShowModalPassword((s) => !s)}
-                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
-                    title={showModalPassword ? "Hide password" : "Show password"}
+                    onClick={handleGeneratePassword}
+                    className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                   >
-                    {showModalPassword ? (
-                      <EyeOff className="h-4 w-4" />
+                    <RefreshCw className="h-3 w-3" />
+                    Generate Strong
+                  </button>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <input
+                      type={showModalPassword ? "text" : "password"}
+                      required={!editingUser}
+                      minLength={8}
+                      maxLength={64}
+                      value={form.password}
+                      onChange={(e) => {
+                        setForm({ ...form, password: e.target.value });
+                        setPasswordCopied(false);
+                      }}
+                      placeholder={
+                        editingUser
+                          ? "Leave blank to keep current password"
+                          : "Min 8 chars — or click Generate Strong"
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowModalPassword((s) => !s)}
+                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                      title={showModalPassword ? "Hide password" : "Show password"}
+                    >
+                      {showModalPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!form.password.trim()}
+                    onClick={handleCopyPassword}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                      passwordCopied
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {passwordCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Copied
+                      </>
                     ) : (
-                      <Eye className="h-4 w-4" />
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy
+                      </>
                     )}
                   </button>
                 </div>
+                {(!editingUser || form.password.trim().length > 0) && (
+                  <p
+                    className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
+                      passwordCopied
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-amber-50 text-amber-900"
+                    }`}
+                  >
+                    {passwordCopied
+                      ? "Password copied! You can now save this account."
+                      : "Copy this password now before saving — for security, it will never be shown again."}
+                  </p>
+                )}
               </div>
 
               {editingUser?.id !== currentStaff.id && (
@@ -798,7 +872,15 @@ export default function StaffManager() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  disabled={
+                    (!editingUser || form.password.trim().length > 0) && !passwordCopied
+                  }
+                  title={
+                    (!editingUser || form.password.trim().length > 0) && !passwordCopied
+                      ? "Copy the password first before saving"
+                      : undefined
+                  }
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {editingUser ? "Save Changes" : "Create Account"}
                 </button>
