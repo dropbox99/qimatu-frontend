@@ -552,9 +552,17 @@ export default function TablesManager() {
                     {permissions.canPayOrder && ord.paymentStatus === "UNPAID" && (
                       <button
                         type="button"
-                        disabled={busyId === ord.id}
+                        disabled={
+                          busyId === ord.id ||
+                          (ord.status !== "READY" && ord.status !== "COMPLETED")
+                        }
+                        title={
+                          ord.status !== "READY" && ord.status !== "COMPLETED"
+                            ? "Available once the order is READY"
+                            : "Mark order as paid"
+                        }
                         onClick={() => handleMarkOrderPaid(ord.id, ord.orderNumber)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Banknote className="h-3.5 w-3.5" />
                         Mark Paid
@@ -849,11 +857,18 @@ export default function TablesManager() {
                         {permissions.canPayOrder && activeOrder.paymentStatus === "UNPAID" && (
                           <button
                             type="button"
-                            disabled={busyId === activeOrder.id}
+                            disabled={
+                              busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
+                            }
+                            title={
+                              activeOrder.status !== "COMPLETED"
+                                ? "Available once the order status is COMPLETED"
+                                : "Mark order as paid"
+                            }
                             onClick={() =>
                               handleMarkOrderPaid(activeOrder.id, activeOrder.orderNumber)
                             }
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Banknote className="h-3.5 w-3.5" />
                             Mark Paid

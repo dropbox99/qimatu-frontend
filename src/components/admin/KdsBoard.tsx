@@ -232,10 +232,10 @@ export default function KdsBoard() {
 
                   <ul className="mt-2 space-y-2 text-sm">
                     {order.items.map((item) => {
+                      const isPreparing = order.status === "PREPARING";
                       const canCheck =
                         permissions.canAdvanceKitchen &&
-                        order.status !== "READY" &&
-                        order.status !== "COMPLETED" &&
+                        isPreparing &&
                         canRoleCheckItem(staff.role, item.prepStation);
                       const checked = Boolean(item.isPrepared);
                       const stationLocked =
@@ -255,7 +255,9 @@ export default function KdsBoard() {
                                 canCheck ? "cursor-pointer" : "cursor-default"
                               }`}
                               title={
-                                stationLocked
+                                !isPreparing
+                                  ? "Move order to PREPARING before checking off items"
+                                  : stationLocked
                                   ? item.prepStation === "BARISTA"
                                     ? "Only Barista can check drinks"
                                     : "Only Kitchen can check food/pastry"
