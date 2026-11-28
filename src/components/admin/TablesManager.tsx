@@ -780,26 +780,6 @@ export default function TablesManager() {
                         </span>
                       )}
 
-                      {table.status === "OCCUPIED" && !activeOrder && (
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                            <CheckCircle2 className="h-3 w-3" />
-                            PAID
-                          </span>
-                          {(permissions.canReserveTable || permissions.canManageTablesAndQr) && (
-                            <button
-                              type="button"
-                              disabled={busyId === table.id}
-                              onClick={() => handleStatusChange(table.id, "CLEANING")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-                            >
-                              <Sparkles className="h-3 w-3" />
-                              Guest Left → Clean
-                            </button>
-                          )}
-                        </div>
-                      )}
-
                       {table.status === "CLEANING" && (
                         <div className="flex items-center gap-2">
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
@@ -942,26 +922,41 @@ export default function TablesManager() {
                         );
                       }
 
+                      const isBillPrinted = Boolean(activeOrder.billPrintedAt);
+
                       return (
                         <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-emerald-900">
                               {activeOrder.orderNumber} — Order Confirmed
                             </span>
-                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                              Hand Bill
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                isBillPrinted
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {isBillPrinted ? "Bill Ready" : "Awaiting Bill Print"}
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-emerald-800/80">
-                            Hand the printed bill to the guest to unlock cashier payment.
+                            {isBillPrinted
+                              ? "Hand the printed bill to the guest to unlock cashier payment."
+                              : "Waiting for cashier to print the bill before you hand it to the guest."}
                           </p>
                           <button
                             type="button"
-                            disabled={busyId === activeOrder.id}
+                            disabled={busyId === activeOrder.id || !isBillPrinted}
+                            title={
+                              !isBillPrinted
+                                ? "Waiting for cashier to print the bill first"
+                                : "Confirm you handed the printed bill to the guest"
+                            }
                             onClick={() =>
                               handleMarkBillHanded(activeOrder.id, activeOrder.orderNumber)
                             }
-                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Mark Bill Handed to Guest
@@ -1014,7 +1009,7 @@ export default function TablesManager() {
                           </p>
                         ) : null}
                         <div className="mt-2 flex items-center gap-2">
-                          {permissions.canPrintBill && (
+                          {permissions.canPrintBill && !isBillHanded && (
                             <button
                               type="button"
                               disabled={busyId === activeOrder.id || !isCompleted}
@@ -1046,6 +1041,8 @@ export default function TablesManager() {
                                 }
                                 onClick={() => handleGenerateQris(activeOrder.id)}
                                 className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  isBillHanded ? "flex-1 " : ""
+                                }${
                                   activeOrder.preferredPaymentMethod === "QRIS"
                                     ? "bg-sky-600 text-white hover:bg-sky-700"
                                     : "border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
