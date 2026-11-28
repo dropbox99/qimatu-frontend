@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Calendar, Coins, Heart, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { Calendar, Coins, Heart, RefreshCw, Star, TrendingUp, Users } from "lucide-react";
 import { useStaff } from "@/components/admin/StaffAuthGate";
 import { SkeletonBox, TableBodySkeletonRows } from "@/components/ui/Skeleton";
 import type { TipAccumulationResponse } from "@/model/tip.model";
@@ -96,7 +96,7 @@ export default function TipsDashboard() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">
@@ -144,6 +144,27 @@ export default function TipsDashboard() {
             </p>
           )}
         </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Average Rating
+            </span>
+            <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+          </div>
+          {loading && !data ? (
+            <SkeletonBox className="mt-2.5 h-8 w-24" />
+          ) : (
+            <div className="mt-2 flex items-baseline gap-2">
+              <p className="text-2xl font-extrabold text-slate-900">
+                {data?.averageRating != null ? `${data.averageRating.toFixed(1)} / 5` : "—"}
+              </p>
+              {data?.ratingCount ? (
+                <span className="text-xs text-slate-500">({data.ratingCount})</span>
+              ) : null}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Per-Waiter Breakdown (Admin & Manager only) */}
@@ -161,13 +182,14 @@ export default function TipsDashboard() {
                   <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                     <th className="pb-2.5 font-semibold">Waiter</th>
                     <th className="pb-2.5 font-semibold">Username</th>
+                    <th className="pb-2.5 text-right font-semibold">Avg Rating</th>
                     <th className="pb-2.5 text-right font-semibold">Tips Count</th>
                     <th className="pb-2.5 text-right font-semibold">Average Tip</th>
                     <th className="pb-2.5 text-right font-semibold">Total Accumulated</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  <TableBodySkeletonRows rows={3} cols={5} />
+                  <TableBodySkeletonRows rows={3} cols={6} />
                 </tbody>
               </table>
             </div>
@@ -182,6 +204,7 @@ export default function TipsDashboard() {
                   <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                     <th className="pb-2.5 font-semibold">Waiter</th>
                     <th className="pb-2.5 font-semibold">Username</th>
+                    <th className="pb-2.5 text-right font-semibold">Avg Rating</th>
                     <th className="pb-2.5 text-right font-semibold">Tips Count</th>
                     <th className="pb-2.5 text-right font-semibold">Average Tip</th>
                     <th className="pb-2.5 text-right font-semibold">Total Accumulated</th>
@@ -192,6 +215,21 @@ export default function TipsDashboard() {
                     <tr key={w.waiterId} className="hover:bg-slate-50">
                       <td className="py-3 font-semibold text-slate-900">{w.waiterName}</td>
                       <td className="py-3 text-slate-500">@{w.waiterUsername}</td>
+                      <td className="py-3 text-right text-slate-700">
+                        {w.averageRating != null ? (
+                          <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            {w.averageRating.toFixed(1)}
+                            {w.ratingCount ? (
+                              <span className="text-xs font-normal text-slate-400">
+                                ({w.ratingCount})
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="py-3 text-right text-slate-700">{w.tipCount}</td>
                       <td className="py-3 text-right text-slate-700">{w.averageFormatted}</td>
                       <td className="py-3 text-right font-bold text-amber-700">
@@ -222,12 +260,13 @@ export default function TipsDashboard() {
                   <th className="pb-2.5 font-semibold">Order</th>
                   <th className="pb-2.5 font-semibold">Table</th>
                   {!isWaiter && <th className="pb-2.5 font-semibold">Waiter</th>}
+                  <th className="pb-2.5 font-semibold">Rating</th>
                   <th className="pb-2.5 font-semibold">Guest Note</th>
                   <th className="pb-2.5 text-right font-semibold">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                <TableBodySkeletonRows rows={4} cols={isWaiter ? 5 : 6} />
+                <TableBodySkeletonRows rows={4} cols={isWaiter ? 6 : 7} />
               </tbody>
             </table>
           </div>
@@ -244,6 +283,7 @@ export default function TipsDashboard() {
                   <th className="pb-2.5 font-semibold">Order</th>
                   <th className="pb-2.5 font-semibold">Table</th>
                   {!isWaiter && <th className="pb-2.5 font-semibold">Waiter</th>}
+                  <th className="pb-2.5 font-semibold">Rating</th>
                   <th className="pb-2.5 font-semibold">Guest Note</th>
                   <th className="pb-2.5 text-right font-semibold">Amount</th>
                 </tr>
@@ -261,11 +301,21 @@ export default function TipsDashboard() {
                     {!isWaiter && (
                       <td className="py-3 font-medium text-slate-800">{t.waiterName}</td>
                     )}
+                    <td className="py-3 text-xs">
+                      {t.rating ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          {t.rating}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                     <td className="py-3 text-xs italic text-slate-600">
                       {t.note ? `"${t.note}"` : "—"}
                     </td>
                     <td className="py-3 text-right font-bold text-emerald-700">
-                      {t.amountFormatted}
+                      {t.amount > 0 ? t.amountFormatted : "—"}
                     </td>
                   </tr>
                 ))}

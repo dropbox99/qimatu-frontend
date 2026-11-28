@@ -1,13 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
+  Banknote,
   BellRing,
   Lock,
   LogOut,
   Minus,
   Plus,
+  QrCode,
+  Receipt,
   ShoppingBag,
   SlidersHorizontal,
   Utensils,
@@ -36,8 +41,36 @@ export default function MenuClient({
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [preferredPaymentMethod, setPreferredPaymentMethod] = useState<"QRIS" | "CASH" | null>(
+    null
+  );
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
 
   const isTakeaway = session.orderType === "TAKEAWAY";
+  const prefStorageKey = `qimatu_pay_pref_${session.sessionId}`;
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(prefStorageKey);
+      if (saved === "QRIS" || saved === "CASH") {
+        setPreferredPaymentMethod(saved);
+        return;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setPaymentModalOpen(true);
+  }, [prefStorageKey]);
+
+  function selectPaymentMethod(method: "QRIS" | "CASH") {
+    setPreferredPaymentMethod(method);
+    setPaymentModalOpen(false);
+    try {
+      window.sessionStorage.setItem(prefStorageKey, method);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const totalCount = useMemo(
     () => cart.reduce((sum, entry) => sum + entry.quantity, 0),
@@ -143,6 +176,19 @@ export default function MenuClient({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setPaymentModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+              title="Change preferred cashier payment method"
+            >
+              {preferredPaymentMethod === "CASH" ? (
+                <Banknote className="h-3.5 w-3.5" />
+              ) : (
+                <QrCode className="h-3.5 w-3.5" />
+              )}
+              {preferredPaymentMethod ?? "Pay"}
+            </button>
+            <button
+              type="button"
               onClick={() => setInquiryOpen(true)}
               className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
             >
@@ -159,6 +205,28 @@ export default function MenuClient({
             </button>
           </div>
         </div>
+
+        {session.activeOrderNumber && (
+          <div className="border-t border-emerald-200 bg-emerald-50/95">
+            <Link
+              href={`/order/${encodeURIComponent(session.activeOrderNumber)}`}
+              className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100/80"
+            >
+              <span className="flex items-center gap-2">
+                <Receipt className="h-4 w-4 shrink-0 text-emerald-700" />
+                <span>
+                  Active Order{" "}
+                  <strong className="font-extrabold">{session.activeOrderNumber}</strong> — Track
+                  status or confirm order
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white">
+                View Order
+                <ArrowRight className="h-3 w-3" />
+              </span>
+            </Link>
+          </div>
+        )}
       </header>
 
       <main className="mx-auto max-w-2xl space-y-8 px-4 py-6">
@@ -306,6 +374,8 @@ export default function MenuClient({
           currencyCode={currencyCode}
           cart={cart}
           estimatedSubtotal={estimatedSubtotal}
+          preferredPaymentMethod={preferredPaymentMethod}
+          onChangePaymentMethod={selectPaymentMethod}
           onRemoveEntry={removeEntry}
           onClose={() => setCheckoutOpen(false)}
           onOrderCreated={(orderNumber) => router.push(`/order/${orderNumber}`)}
@@ -314,6 +384,67 @@ export default function MenuClient({
 
       {inquiryOpen && (
         <InquiryModal session={session} onClose={() => setInquiryOpen(false)} />
+      )}
+
+      {paymentModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4">
+          <div className="w-full max-w-md rounded-t-2xl bg-white p-6 shadow-2xl sm:rounded-2xl">
+            <div className="text-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                Before You Order
+              </span>
+              <h2 className="mt-3 text-lg font-extrabold text-slate-900">
+                How would you like to pay later?
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Payment is completed at the cashier after your meal. Choose your preferred method so
+                the cashier is ready for you.
+              </p>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => selectPaymentMethod("QRIS")}
+                className={`flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition ${
+                  preferredPaymentMethod === "QRIS"
+                    ? "border-indigo-600 bg-indigo-50/70"
+                    : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/30"
+                }`}
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <QrCode className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">QRIS</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Scan QR at cashier</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => selectPaymentMethod("CASH")}
+                className={`flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition ${
+                  preferredPaymentMethod === "CASH"
+                    ? "border-emerald-600 bg-emerald-50/70"
+                    : "border-slate-200 bg-white hover:border-emerald-300 hover:bg-emerald-50/30"
+                }`}
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <Banknote className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-900">Cash</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Pay cash at cashier</p>
+                </div>
+              </button>
+            </div>
+
+            <p className="mt-4 text-center text-[11px] text-slate-400">
+              You can change this anytime before paying at the cashier.
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

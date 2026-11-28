@@ -192,3 +192,33 @@ export async function rotateAllAdminQrCodes(): Promise<{
   if (!res.ok) return null;
   return (await res.json()) as { rotatedTables: number; rotatedAt: string };
 }
+
+export interface AdminMidtransQrisPayload {
+  orderId: string;
+  orderNumber: string;
+  midtransOrderId: string;
+  transactionId: string | null;
+  qrString: string | null;
+  qrUrl: string | null;
+  qrSvg: string | null;
+  amount: number;
+  amountFormatted: string;
+  expiryTime: string | null;
+}
+
+export async function createAdminMidtransQris(
+  orderId: string
+): Promise<{ ok: true; qris: AdminMidtransQrisPayload } | { ok: false; message: string }> {
+  const res = await fetch(API_ENDPOINTS.adminOrderMidtransQris(orderId), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: data.message || data.error || "Could not generate Midtrans QRIS.",
+    };
+  }
+  return { ok: true, qris: data.qris as AdminMidtransQrisPayload };
+}

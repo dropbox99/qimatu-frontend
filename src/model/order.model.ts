@@ -34,6 +34,7 @@ export interface OrderTipSummary {
   id: string;
   amount: number;
   amountFormatted: string;
+  rating?: number | null;
   note: string | null;
   createdAt: string;
 }
@@ -60,7 +61,9 @@ export interface OrderDetail {
   totalFormatted: string;
   billPrintedAt: string | null;
   readyAt: string | null;
+  servedAt?: string | null;
   completedAt: string | null;
+  preferredPaymentMethod?: "QRIS" | "CASH" | null;
   createdAt: string;
   servedByName?: string | null;
   tip?: OrderTipSummary | null;
@@ -101,6 +104,8 @@ export interface ReceiptPayload {
   tipAmount?: number;
   tipWaiterName?: string | null;
   totalAmount: number;
+  payQrUrl?: string | null;
+  payQrSvg?: string | null;
   payment?: {
     receiptNumber: string;
     method: string;

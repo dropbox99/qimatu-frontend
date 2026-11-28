@@ -27,6 +27,7 @@ export async function submitCustomerOrder(params: {
   cart: CartEntry[];
   customerName?: string;
   customerNote?: string;
+  preferredPaymentMethod?: "QRIS" | "CASH";
 }): Promise<{ ok: true; orderNumber: string } | { ok: false; message: string }> {
   const res = await fetch(API_ENDPOINTS.orders, {
     method: "POST",
@@ -39,6 +40,7 @@ export async function submitCustomerOrder(params: {
       })),
       customerName: params.customerName?.trim() || undefined,
       customerNote: params.customerNote?.trim() || undefined,
+      preferredPaymentMethod: params.preferredPaymentMethod,
     }),
   });
 
@@ -61,6 +63,29 @@ export async function fetchOrderByNumber(orderNumber: string): Promise<OrderDeta
   return data.order;
 }
 
+export async function confirmCustomerOrderReceived(
+  orderNumber: string,
+  payload?: { rating?: number; tipAmount?: number; note?: string }
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const res = await fetch(API_ENDPOINTS.orderConfirmReceived(orderNumber), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...(payload?.rating ? { rating: payload.rating } : {}),
+      ...(payload?.tipAmount && payload.tipAmount > 0 ? { tipAmount: payload.tipAmount } : {}),
+      ...(payload?.note?.trim() ? { note: payload.note.trim() } : {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: data.message || data.error || "Could not confirm order receipt.",
+    };
+  }
+  return { ok: true };
+}
+
 export async function submitOrderTip(
   orderNumber: string,
   payload: { amount: number; note?: string }
@@ -81,4 +106,31 @@ export async function submitOrderTip(
     };
   }
   return { ok: true };
+}
+
+export interface MidtransSnapPayment {
+  token: string;
+  redirectUrl: string;
+  midtransOrderId: string;
+  amount: number;
+  amountFormatted: string;
+  clientKey: string | null;
+  isProduction: boolean;
+}
+
+export async function createCustomerMidtransPayment(
+  orderNumber: string
+): Promise<{ ok: true; payment: MidtransSnapPayment } | { ok: false; message: string }> {
+  const res = await fetch(API_ENDPOINTS.orderMidtransSnap(orderNumber), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: data.message || data.error || "Could not start online payment.",
+    };
+  }
+  return { ok: true, payment: data.payment as MidtransSnapPayment };
 }

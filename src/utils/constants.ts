@@ -14,6 +14,7 @@ export const ORDER_STATUSES = [
   "CONFIRMED",
   "PREPARING",
   "READY",
+  "SERVED",
   "COMPLETED",
   "CANCELLED",
 ] as const;
@@ -24,6 +25,7 @@ export const ORDER_TRACKER_STEPS = [
   "CONFIRMED",
   "PREPARING",
   "READY",
+  "SERVED",
   "COMPLETED",
 ] as const;
 
@@ -31,7 +33,8 @@ export const NEXT_ORDER_STATUS: Record<OrderStatus, OrderStatus | null> = {
   PENDING: "CONFIRMED",
   CONFIRMED: "PREPARING",
   PREPARING: "READY",
-  READY: "COMPLETED",
+  READY: "SERVED",
+  SERVED: "COMPLETED",
   COMPLETED: null,
   CANCELLED: null,
 };
@@ -96,7 +99,11 @@ export const API_ENDPOINTS = {
   orders: "/api/orders",
   inquiries: "/api/inquiries",
   orderByNumber: (orderNumber: string) => `/api/orders/${encodeURIComponent(orderNumber)}`,
+  orderConfirmReceived: (orderNumber: string) =>
+    `/api/orders/${encodeURIComponent(orderNumber)}/confirm-received`,
   orderTip: (orderNumber: string) => `/api/orders/${encodeURIComponent(orderNumber)}/tip`,
+  orderMidtransSnap: (orderNumber: string) =>
+    `/api/orders/${encodeURIComponent(orderNumber)}/midtrans/snap`,
   orderEvents: (orderNumber: string) => `/api/events/orders/${encodeURIComponent(orderNumber)}`,
   adminAuthMe: "/api/admin/auth/me",
   adminAuthLogin: "/api/admin/auth/login",
@@ -106,6 +113,7 @@ export const API_ENDPOINTS = {
   adminOrderStatus: (id: string) => `/api/admin/orders/${id}/status`,
   adminOrderItemPrepared: (id: string) => `/api/admin/order-items/${id}/prepared`,
   adminOrderPay: (id: string) => `/api/admin/orders/${id}/pay`,
+  adminOrderMidtransQris: (id: string) => `/api/admin/orders/${id}/midtrans/qris`,
   adminOrderPrintBill: (id: string) => `/api/admin/orders/${id}/print-bill`,
   adminZones: "/api/admin/zones",
   adminZoneById: (id: string) => `/api/admin/zones/${id}`,

@@ -12,6 +12,7 @@ export interface ActiveTableOrder {
   totalFormatted: string;
   tipAmount?: number;
   tipFormatted?: string | null;
+  preferredPaymentMethod?: "QRIS" | "CASH" | null;
   billPrintedAt: string | null;
   assignedWaiterStaffId?: string | null;
   assignedWaiterName?: string | null;
@@ -40,6 +41,7 @@ export interface ActiveTakeawayOrder {
   totalFormatted: string;
   tipAmount?: number;
   tipFormatted?: string | null;
+  preferredPaymentMethod?: "QRIS" | "CASH" | null;
   billPrintedAt: string | null;
   createdAt: string;
 }

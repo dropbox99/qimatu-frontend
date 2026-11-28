@@ -8,6 +8,7 @@ export interface QrSession {
   tableNumber: string | null;
   tableDisplayName: string | null;
   customerName: string | null;
+  activeOrderNumber?: string | null;
   expiresAt: string;
 }
 

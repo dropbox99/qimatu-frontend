@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import type { PrintJobRecord } from "@/model/order.model";
-import { escapeHtml, formatMoney } from "@/utils/common";
+import { escapeHtml, formatMoney, svgToDataUrl } from "@/utils/common";
 
 interface BillReceiptModalProps {
   printJob: PrintJobRecord;
@@ -160,6 +160,15 @@ export default function BillReceiptModal({
           }
           <div class="divider"></div>
           <div class="row total"><span>TOTAL</span><span>${escapeHtml(formatMoney(receipt.totalAmount, currency))}</span></div>
+          ${
+            receipt.payQrSvg
+              ? `<div class="divider"></div>
+                 <div class="center" style="margin: 8px 0;">
+                   <div style="font-size: 10px; font-weight: bold; margin-bottom: 4px;">SCAN TO TIP &amp; PAY AT TABLE</div>
+                   <img src="${svgToDataUrl(receipt.payQrSvg)}" alt="Scan to Tip and Pay" style="width: 130px; height: 130px;" />
+                 </div>`
+              : ""
+          }
           <div class="divider"></div>
           <div class="footer">${footerHtml}</div>
           <script>window.onload = () => { window.print(); };</script>
@@ -297,6 +306,24 @@ export default function BillReceiptModal({
             <span>TOTAL</span>
             <span>{formatMoney(receipt.totalAmount, currency)}</span>
           </div>
+
+          {receipt.payQrSvg && (
+            <>
+              <div className="my-2.5 border-t border-dashed border-slate-300" />
+              <div className="flex flex-col items-center gap-1.5 py-1 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                  Scan to Tip &amp; Pay at Table
+                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={svgToDataUrl(receipt.payQrSvg)}
+                  alt="Scan to Tip and Pay"
+                  className="h-32 w-32 rounded-lg border border-slate-200 bg-white p-1"
+                />
+                <p className="text-[10px] text-slate-500">GoPay • QRIS • Virtual Account</p>
+              </div>
+            </>
+          )}
 
           {receipt.footerText && (
             <>

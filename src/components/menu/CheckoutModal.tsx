@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { Banknote, QrCode, Trash2, X } from "lucide-react";
 import type { QrSession } from "@/model/auth.model";
 import type { CartEntry } from "@/model/menu.model";
 import type { OrderQuote } from "@/model/order.model";
@@ -13,6 +13,8 @@ interface CheckoutModalProps {
   currencyCode: string;
   cart: CartEntry[];
   estimatedSubtotal: number;
+  preferredPaymentMethod?: "QRIS" | "CASH" | null;
+  onChangePaymentMethod?: (method: "QRIS" | "CASH") => void;
   onRemoveEntry: (key: string) => void;
   onClose: () => void;
   onOrderCreated: (orderNumber: string) => void;
@@ -23,6 +25,8 @@ export default function CheckoutModal({
   currencyCode,
   cart,
   estimatedSubtotal,
+  preferredPaymentMethod,
+  onChangePaymentMethod,
   onRemoveEntry,
   onClose,
   onOrderCreated,
@@ -72,6 +76,7 @@ export default function CheckoutModal({
         cart,
         customerName,
         customerNote,
+        preferredPaymentMethod: preferredPaymentMethod ?? undefined,
       });
       if (!result.ok) {
         setError(result.message);
@@ -162,6 +167,38 @@ export default function CheckoutModal({
               placeholder="Allergies, extra napkins, less ice..."
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Preferred Payment at Cashier
+            </label>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangePaymentMethod?.("QRIS")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  preferredPaymentMethod === "QRIS"
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                QRIS
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangePaymentMethod?.("CASH")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  preferredPaymentMethod === "CASH"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <Banknote className="h-3.5 w-3.5" />
+                Cash
+              </button>
+            </div>
           </div>
 
           {error && (

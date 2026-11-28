@@ -28,6 +28,7 @@ import type {
   Zone,
 } from "@/model/table.model";
 import {
+  createAdminMidtransQris,
   createAdminTable,
   createAdminZone,
   deleteAdminZone,
@@ -38,6 +39,7 @@ import {
   rotateAllAdminQrCodes,
   updateAdminOrderStatus,
   updateAdminTableStatus,
+  type AdminMidtransQrisPayload,
 } from "@/services/admin.service";
 import type { PrintJobRecord } from "@/model/order.model";
 import { API_ENDPOINTS, type OrderType, type TableStatus } from "@/utils/constants";
@@ -103,12 +105,12 @@ export default function TablesManager() {
   const [notice, setNotice] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<ActiveQrModal | null>(null);
   const [billModalJob, setBillModalJob] = useState<PrintJobRecord | null>(null);
+  const [qrisModal, setQrisModal] = useState<
+    (AdminMidtransQrisPayload & { paid?: boolean }) | null
+  >(null);
   const [zoneModalOpen, setZoneModalOpen] = useState(false);
   const [newZoneName, setNewZoneName] = useState("");
   const [newZoneDescription, setNewZoneDescription] = useState("");
-  const [serveChecklist, setServeChecklist] = useState<
-    Record<string, { served: boolean; billHanded: boolean }>
-  >({});
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadData = useCallback(async () => {
@@ -129,6 +131,20 @@ export default function TablesManager() {
         }
         const updated = data.tables.find((t) => t.id === prev.tableId);
         return updated ? { ...prev, qrUrl: updated.qrUrl, qrSvg: updated.qrSvg } : prev;
+      });
+
+      setQrisModal((prev) => {
+        if (!prev || prev.paid) return prev;
+        const stillUnpaidTable = data.tables.some(
+          (t) => t.activeOrder?.id === prev.orderId && t.activeOrder.paymentStatus === "UNPAID"
+        );
+        const stillUnpaidTakeaway = (data.activeTakeawayOrders ?? []).some(
+          (o) => o.id === prev.orderId && o.paymentStatus === "UNPAID"
+        );
+        if (!stillUnpaidTable && !stillUnpaidTakeaway) {
+          return { ...prev, paid: true };
+        }
+        return prev;
       });
     } finally {
       setLoading(false);
@@ -284,42 +300,55 @@ export default function TablesManager() {
     }
   }
 
-  function toggleServeCheck(orderId: string, field: "served" | "billHanded") {
-    setServeChecklist((prev) => {
-      const current = prev[orderId] ?? { served: false, billHanded: false };
-      return {
-        ...prev,
-        [orderId]: { ...current, [field]: !current[field] },
-      };
-    });
+  async function handleMarkOrderServed(orderId: string, orderNumber: string) {
+    setBusyId(orderId);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await updateAdminOrderStatus(orderId, "SERVED", {
+        servedConfirmed: true,
+      });
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      setNotice(`Order ${orderNumber} marked SERVED — waiting for guest confirmation.`);
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
   }
 
-  async function handleMarkOrderServed(orderId: string, orderNumber: string) {
-    const checks = serveChecklist[orderId] ?? { served: false, billHanded: false };
-    if (!checks.served || !checks.billHanded) {
-      setError("Please check both verification items before completing the order.");
-      return;
-    }
-
+  async function handleCompleteOnGuestBehalf(orderId: string, orderNumber: string) {
     setBusyId(orderId);
     setNotice(null);
     setError(null);
     try {
       const res = await updateAdminOrderStatus(orderId, "COMPLETED", {
         servedConfirmed: true,
-        billHandedConfirmed: true,
       });
       if (!res.ok) {
         setError(res.message);
         return;
       }
-      setServeChecklist((prev) => {
-        const next = { ...prev };
-        delete next[orderId];
-        return next;
-      });
-      setNotice(`Order ${orderNumber} verified & completed.`);
+      setNotice(`Order ${orderNumber} completed on guest's behalf.`);
       await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleGenerateQris(orderId: string) {
+    setBusyId(orderId);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await createAdminMidtransQris(orderId);
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      setQrisModal({ ...res.qris, paid: false });
     } finally {
       setBusyId(null);
     }
@@ -725,6 +754,26 @@ export default function TablesManager() {
                         </span>
                       )}
 
+                      {table.status === "OCCUPIED" && !activeOrder && (
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                            <CheckCircle2 className="h-3 w-3" />
+                            PAID
+                          </span>
+                          {(permissions.canReserveTable || permissions.canManageTablesAndQr) && (
+                            <button
+                              type="button"
+                              disabled={busyId === table.id}
+                              onClick={() => handleStatusChange(table.id, "CLEANING")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              <Sparkles className="h-3 w-3" />
+                              Guest Left → Clean
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                       {table.status === "CLEANING" && (
                         <div className="flex items-center gap-2">
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
@@ -746,7 +795,7 @@ export default function TablesManager() {
                     </div>
                   )}
 
-                  {/* Waiter & Admin: 2-Step Verification Before Completing READY Order */}
+                  {/* Waiter & Admin: Serve READY Order (READY -> SERVED) */}
                   {activeOrder &&
                     activeOrder.status === "READY" &&
                     permissions.canCompleteServedOrder && (() => {
@@ -769,11 +818,6 @@ export default function TablesManager() {
                         );
                       }
 
-                      const checks = serveChecklist[activeOrder.id] ?? {
-                        served: false,
-                        billHanded: false,
-                      };
-                      const bothVerified = checks.served && checks.billHanded;
                       return (
                         <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
                           <div className="flex items-center justify-between text-xs">
@@ -781,7 +825,7 @@ export default function TablesManager() {
                               {activeOrder.orderNumber} is READY
                             </span>
                             <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                              Verify to Complete
+                              Deliver to Table
                             </span>
                           </div>
                           {activeOrder.assignedWaiterName && (
@@ -790,38 +834,59 @@ export default function TablesManager() {
                             </p>
                           )}
 
-                          <div className="mt-2.5 space-y-1.5 text-xs text-slate-700">
-                            <label className="flex cursor-pointer items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={checks.served}
-                                onChange={() => toggleServeCheck(activeOrder.id, "served")}
-                                className="h-3.5 w-3.5 rounded border-emerald-400 accent-emerald-600"
-                              />
-                              <span>1. Order served to the table</span>
-                            </label>
-                            <label className="flex cursor-pointer items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={checks.billHanded}
-                                onChange={() => toggleServeCheck(activeOrder.id, "billHanded")}
-                                className="h-3.5 w-3.5 rounded border-emerald-400 accent-emerald-600"
-                              />
-                              <span>2. Bill receipt handed to customer</span>
-                            </label>
-                          </div>
-
                           <button
                             type="button"
-                            disabled={!bothVerified || busyId === activeOrder.id}
+                            disabled={busyId === activeOrder.id}
                             onClick={() =>
                               handleMarkOrderServed(activeOrder.id, activeOrder.orderNumber)
                             }
                             className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Complete Order
+                            Mark Served to Table
                           </button>
+                        </div>
+                      );
+                    })()}
+
+                  {/* Waiter & Admin: SERVED Order Waiting for Guest Confirmation + Fallback */}
+                  {activeOrder &&
+                    activeOrder.status === "SERVED" &&
+                    permissions.canCompleteServedOrder && (() => {
+                      const isAssignedToAnotherWaiter =
+                        staff.role === "SERVER" &&
+                        Boolean(activeOrder.assignedWaiterStaffId) &&
+                        activeOrder.assignedWaiterStaffId !== staff.id;
+
+                      return (
+                        <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-indigo-900">
+                              {activeOrder.orderNumber} is SERVED
+                            </span>
+                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                              Awaiting Guest
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-indigo-800/80">
+                            Waiting for guest to confirm receipt on their phone.
+                          </p>
+                          {!isAssignedToAnotherWaiter && (
+                            <button
+                              type="button"
+                              disabled={busyId === activeOrder.id}
+                              onClick={() =>
+                                handleCompleteOnGuestBehalf(
+                                  activeOrder.id,
+                                  activeOrder.orderNumber
+                                )
+                              }
+                              className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Complete on Guest&apos;s Behalf
+                            </button>
+                          )}
                         </div>
                       );
                     })()}
@@ -829,8 +894,23 @@ export default function TablesManager() {
                   {/* Cashier & Admin Billing Controls on Occupied Tables */}
                   {activeOrder && (permissions.canPrintBill || permissions.canPayOrder) && (
                     <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-800">{activeOrder.orderNumber}</span>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-800">
+                            {activeOrder.orderNumber}
+                          </span>
+                          {activeOrder.preferredPaymentMethod && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                activeOrder.preferredPaymentMethod === "QRIS"
+                                  ? "bg-sky-100 text-sky-800"
+                                  : "bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              Prefers {activeOrder.preferredPaymentMethod}
+                            </span>
+                          )}
+                        </div>
                         <span className="font-extrabold text-slate-900">
                           {activeOrder.totalFormatted}
                         </span>
@@ -855,24 +935,50 @@ export default function TablesManager() {
                           </button>
                         )}
                         {permissions.canPayOrder && activeOrder.paymentStatus === "UNPAID" && (
-                          <button
-                            type="button"
-                            disabled={
-                              busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
-                            }
-                            title={
-                              activeOrder.status !== "COMPLETED"
-                                ? "Available once the order status is COMPLETED"
-                                : "Mark order as paid"
-                            }
-                            onClick={() =>
-                              handleMarkOrderPaid(activeOrder.id, activeOrder.orderNumber)
-                            }
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Banknote className="h-3.5 w-3.5" />
-                            Mark Paid
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={
+                                busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
+                              }
+                              title={
+                                activeOrder.status !== "COMPLETED"
+                                  ? "Available once the guest confirms the order (COMPLETED)"
+                                  : "Show live Midtrans QRIS for customer to scan"
+                              }
+                              onClick={() => handleGenerateQris(activeOrder.id)}
+                              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                                activeOrder.preferredPaymentMethod === "QRIS"
+                                  ? "bg-sky-600 text-white hover:bg-sky-700"
+                                  : "border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                              }`}
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                              QRIS
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
+                              }
+                              title={
+                                activeOrder.status !== "COMPLETED"
+                                  ? "Available once the guest confirms the order (COMPLETED)"
+                                  : "Mark order as paid (Cash)"
+                              }
+                              onClick={() =>
+                                handleMarkOrderPaid(activeOrder.id, activeOrder.orderNumber)
+                              }
+                              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                                activeOrder.preferredPaymentMethod === "CASH"
+                                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                  : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                              }`}
+                            >
+                              <Banknote className="h-3.5 w-3.5" />
+                              Mark Paid
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -1332,6 +1438,85 @@ export default function TablesManager() {
                   Open Simulated Scan
                 </a>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Midtrans Dynamic QRIS Payment Modal (Cashier & Admin) */}
+      {qrisModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Midtrans QRIS — {qrisModal.orderNumber}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Customer scans with GoPay, OVO, DANA, or any Bank QRIS app.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrisModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {qrisModal.paid ? (
+              <div className="my-8 flex flex-col items-center text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+                <p className="mt-3 text-base font-bold text-slate-900">Payment Received!</p>
+                <p className="mt-1 text-sm font-semibold text-emerald-700">
+                  {qrisModal.amountFormatted}
+                </p>
+              </div>
+            ) : (
+              <div className="my-5 flex flex-col items-center text-center">
+                <p className="text-xl font-extrabold text-slate-900">
+                  {qrisModal.amountFormatted}
+                </p>
+                {qrisModal.qrSvg ? (
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={svgToDataUrl(qrisModal.qrSvg)}
+                      alt={`Midtrans QRIS for ${qrisModal.orderNumber}`}
+                      className="h-56 w-56"
+                    />
+                  </div>
+                ) : qrisModal.qrUrl ? (
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrisModal.qrUrl}
+                      alt={`Midtrans QRIS for ${qrisModal.orderNumber}`}
+                      className="h-56 w-56"
+                    />
+                  </div>
+                ) : null}
+                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                  <Clock className="h-3.5 w-3.5" />
+                  Waiting for customer payment...
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setQrisModal(null)}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

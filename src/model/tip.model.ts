@@ -7,6 +7,8 @@ export interface WaiterTipSummary {
   totalFormatted: string;
   averageAmount: number;
   averageFormatted: string;
+  averageRating?: number | null;
+  ratingCount?: number;
 }
 
 export interface WaiterTipRecord {
@@ -19,6 +21,7 @@ export interface WaiterTipRecord {
   waiterUsername: string;
   amount: number;
   amountFormatted: string;
+  rating?: number | null;
   note: string | null;
   createdAt: string;
 }
@@ -31,6 +34,8 @@ export interface TipAccumulationResponse {
   totalFormatted: string;
   averageAmount: number;
   averageFormatted: string;
+  averageRating?: number | null;
+  ratingCount?: number;
   waiters: WaiterTipSummary[];
   tips: WaiterTipRecord[];
 }
