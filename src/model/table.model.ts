@@ -11,6 +11,8 @@ export interface ActiveTableOrder {
   paymentStatus: string;
   totalFormatted: string;
   billPrintedAt: string | null;
+  assignedWaiterStaffId?: string | null;
+  assignedWaiterName?: string | null;
 }
 
 export interface TableQr {

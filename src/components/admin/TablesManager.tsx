@@ -738,6 +738,25 @@ export default function TablesManager() {
                   {activeOrder &&
                     activeOrder.status === "READY" &&
                     permissions.canCompleteServedOrder && (() => {
+                      const isAssignedToAnotherWaiter =
+                        staff.role === "SERVER" &&
+                        Boolean(activeOrder.assignedWaiterStaffId) &&
+                        activeOrder.assignedWaiterStaffId !== staff.id;
+
+                      if (isAssignedToAnotherWaiter) {
+                        return (
+                          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              {activeOrder.orderNumber} is READY
+                            </span>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              Handled by{" "}
+                              <strong>{activeOrder.assignedWaiterName ?? "another waiter"}</strong>
+                            </p>
+                          </div>
+                        );
+                      }
+
                       const checks = serveChecklist[activeOrder.id] ?? {
                         served: false,
                         billHanded: false,
@@ -753,6 +772,11 @@ export default function TablesManager() {
                               Verify to Complete
                             </span>
                           </div>
+                          {activeOrder.assignedWaiterName && (
+                            <p className="mt-1 text-[11px] font-medium text-emerald-800/80">
+                              Assigned waiter: {activeOrder.assignedWaiterName}
+                            </p>
+                          )}
 
                           <div className="mt-2.5 space-y-1.5 text-xs text-slate-700">
                             <label className="flex cursor-pointer items-center gap-2">
