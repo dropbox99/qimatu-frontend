@@ -23,7 +23,7 @@ import {
   updateRole,
   updateStaffUser,
 } from "@/services/staff.service";
-import { TableRowsSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonBox, TableBodySkeletonRows } from "@/components/ui/Skeleton";
 import type { AdminRoute, RolePermissions } from "@/utils/permissions";
 import { useStaff } from "./StaffAuthGate";
 
@@ -414,53 +414,63 @@ export default function StaffManager() {
       )}
 
       {/* Database Role Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setRoleFilterId("ALL")}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${roleFilterId === "ALL"
-            ? "bg-slate-900 text-white"
-            : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-        >
-          All ({users.length})
-        </button>
-        {roles.map((r) => {
-          const count = users.filter((u) => u.roleId === r.id).length;
-          return (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRoleFilterId(r.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${roleFilterId === r.id
-                ? "bg-slate-900 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-            >
-              {r.name} ({count})
-            </button>
-          );
-        })}
-      </div>
+      {loading ? (
+        <div className="flex flex-wrap gap-2">
+          <SkeletonBox className="h-7 w-16 rounded-full" />
+          <SkeletonBox className="h-7 w-20 rounded-full" />
+          <SkeletonBox className="h-7 w-24 rounded-full" />
+          <SkeletonBox className="h-7 w-24 rounded-full" />
+          <SkeletonBox className="h-7 w-20 rounded-full" />
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setRoleFilterId("ALL")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${roleFilterId === "ALL"
+              ? "bg-slate-900 text-white"
+              : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+          >
+            All ({users.length})
+          </button>
+          {roles.map((r) => {
+            const count = users.filter((u) => u.roleId === r.id).length;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRoleFilterId(r.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${roleFilterId === r.id
+                  ? "bg-slate-900 text-white"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+              >
+                {r.name} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Staff Accounts Table (with Unhashed Password Reveal for Admin) */}
-      {loading ? (
-        <TableRowsSkeleton rows={5} cols={6} />
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Staff Member</th>
-                <th className="px-4 py-3">Username</th>
-                <th className="px-4 py-3">Password</th>
-                <th className="px-4 py-3">Assigned Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {visibleUsers.map((user) => {
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Staff Member</th>
+              <th className="px-4 py-3">Username</th>
+              <th className="px-4 py-3">Password</th>
+              <th className="px-4 py-3">Assigned Role</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <TableBodySkeletonRows rows={5} cols={6} />
+            ) : (
+            visibleUsers.map((user) => {
                 const isSelf = user.id === currentStaff.id;
                 const isRevealed = Boolean(revealedIds[user.id]);
                 return (
@@ -556,11 +566,11 @@ export default function StaffManager() {
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
-      )}
 
       {/* Database Role Rules Reference */}
       {roles.length > 0 && (

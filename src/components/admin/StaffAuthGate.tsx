@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -29,9 +29,19 @@ import {
 import { AdminShellSkeleton } from "@/components/ui/Skeleton";
 import WaiterFeedbackDrawer from "./WaiterFeedbackDrawer";
 
+const SHARED_ADMIN_SSE_EVENTS = [
+  "table.updated",
+  "order.created",
+  "order.status_changed",
+  "order.paid",
+  "inquiry.created",
+  "inquiry.updated",
+] as const;
+
 interface StaffContextValue {
   staff: StaffUser;
   permissions: RolePermissions;
+  subscribeAdminEvents: (eventTypes: readonly string[], handler: () => void) => () => void;
 }
 
 const StaffContext = createContext<StaffContextValue | null>(null);
@@ -71,6 +81,49 @@ export default function StaffAuthGate({
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hasOpenFeedback, setHasOpenFeedback] = useState(false);
+  const sseListenersRef = useRef<Map<string, Set<() => void>>>(new Map());
+
+  const subscribeAdminEvents = useCallback(
+    (eventTypes: readonly string[], handler: () => void) => {
+      const map = sseListenersRef.current;
+      for (const type of eventTypes) {
+        let set = map.get(type);
+        if (!set) {
+          set = new Set();
+          map.set(type, set);
+        }
+        set.add(handler);
+      }
+      return () => {
+        for (const type of eventTypes) {
+          map.get(type)?.delete(handler);
+        }
+      };
+    },
+    []
+  );
+
+  // Single shared SSE connection for the entire authenticated admin session
+  useEffect(() => {
+    if (authState !== "authed") return;
+    const es = new EventSource(API_ENDPOINTS.adminEvents);
+    const dispatchers = SHARED_ADMIN_SSE_EVENTS.map((eventType) => {
+      const listener = () => {
+        const handlers = sseListenersRef.current.get(eventType);
+        if (!handlers) return;
+        for (const fn of handlers) fn();
+      };
+      es.addEventListener(eventType, listener);
+      return { eventType, listener };
+    });
+
+    return () => {
+      for (const { eventType, listener } of dispatchers) {
+        es.removeEventListener(eventType, listener);
+      }
+      es.close();
+    };
+  }, [authState]);
 
   useEffect(() => {
     fetchCurrentStaff()
@@ -108,18 +161,16 @@ export default function StaffAuthGate({
     };
 
     checkFeedback();
-    const es = new EventSource(API_ENDPOINTS.adminEvents);
-    const onFeedbackEvent = () => {
-      checkFeedback();
-    };
-    es.addEventListener("inquiry.created", onFeedbackEvent);
-    es.addEventListener("inquiry.updated", onFeedbackEvent);
+    const unsubscribe = subscribeAdminEvents(
+      ["inquiry.created", "inquiry.updated"],
+      checkFeedback
+    );
 
     return () => {
       cancelled = true;
-      es.close();
+      unsubscribe();
     };
-  }, [authState, staff]);
+  }, [authState, staff, subscribeAdminEvents]);
 
   // Redirect staff who land on a route outside their role's permissions
   useEffect(() => {
@@ -158,7 +209,7 @@ export default function StaffAuthGate({
   }
 
   if (authState === "loading") {
-    return <AdminShellSkeleton />;
+    return <AdminShellSkeleton pathname={pathname} />;
   }
 
   if (authState === "unauthed" || !staff) {
@@ -210,7 +261,7 @@ export default function StaffAuthGate({
 
   const permissions = getRolePermissions(staff.role, staff.permissions);
   if (!canAccessRoute(staff.role, pathname, staff.permissions)) {
-    return <AdminShellSkeleton />;
+    return <AdminShellSkeleton pathname={pathname} />;
   }
 
   const visibleNavItems = NAV_ITEMS.filter((item) =>
@@ -218,7 +269,7 @@ export default function StaffAuthGate({
   );
 
   return (
-    <StaffContext.Provider value={{ staff, permissions }}>
+    <StaffContext.Provider value={{ staff, permissions, subscribeAdminEvents }}>
       <div className="min-h-screen bg-slate-50">
         <nav className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">

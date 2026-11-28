@@ -1,5 +1,9 @@
-import { AdminShellSkeleton } from "@/components/ui/Skeleton";
+"use client";
+
+import { usePathname } from "next/navigation";
+import { AdminRouteContentSkeleton } from "@/components/ui/Skeleton";
 
 export default function AdminLoading() {
-  return <AdminShellSkeleton />;
+  const pathname = usePathname();
+  return <AdminRouteContentSkeleton pathname={pathname} />;
 }

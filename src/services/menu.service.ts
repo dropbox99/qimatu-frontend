@@ -43,6 +43,7 @@ export interface MenuItemFormPayload {
   name: string;
   description?: string;
   basePrice: number;
+  imageUrl?: string | null;
   prepStation: PrepStation;
   prepTimeMinutes: number;
   isAvailable: boolean;

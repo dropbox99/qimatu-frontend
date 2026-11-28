@@ -43,7 +43,7 @@ import type { PrintJobRecord } from "@/model/order.model";
 import { API_ENDPOINTS, type OrderType, type TableStatus } from "@/utils/constants";
 import { escapeHtml, svgToDataUrl } from "@/utils/common";
 import BillReceiptModal from "./BillReceiptModal";
-import { TablesGridSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonBox, TablesCardsSkeleton } from "@/components/ui/Skeleton";
 import { useStaff } from "./StaffAuthGate";
 
 interface ActiveQrModal {
@@ -76,7 +76,7 @@ function formatCleaningRemaining(cleaningEndsAt: string | null | undefined, nowM
 }
 
 export default function TablesManager() {
-  const { staff, permissions } = useStaff();
+  const { staff, permissions, subscribeAdminEvents } = useStaff();
   const isCashier = staff.role === "CASHIER";
   const [zones, setZones] = useState<Zone[]>([]);
   const [tables, setTables] = useState<TableQr[]>([]);
@@ -138,19 +138,17 @@ export default function TablesManager() {
   useEffect(() => {
     loadData();
 
-    const es = new EventSource(API_ENDPOINTS.adminEvents);
-    const refresh = () => loadData();
-    es.addEventListener("table.updated", refresh);
-    es.addEventListener("order.created", refresh);
-    es.addEventListener("order.status_changed", refresh);
-    es.addEventListener("order.paid", refresh);
+    const unsubscribe = subscribeAdminEvents(
+      ["table.updated", "order.created", "order.status_changed", "order.paid"],
+      loadData
+    );
 
     const pollTimer = setInterval(loadData, 15_000);
     return () => {
-      es.close();
+      unsubscribe();
       clearInterval(pollTimer);
     };
-  }, [loadData]);
+  }, [loadData, subscribeAdminEvents]);
 
   useEffect(() => {
     const hasCleaning = tables.some((t) => t.status === "CLEANING");
@@ -378,10 +376,6 @@ export default function TablesManager() {
       ? tables
       : tables.filter((t) => t.zoneId === selectedZoneId);
 
-  if (loading) {
-    return <TablesGridSkeleton />;
-  }
-
   return (
     <div className="space-y-6">
       {/* Header & Add Table (Admin Only) */}
@@ -575,7 +569,14 @@ export default function TablesManager() {
       )}
 
       {/* Zone Filter Pills */}
-      {(zones.length > 0 || permissions.canManageTablesAndQr) && (
+      {loading ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <SkeletonBox className="h-8 w-28 rounded-full" />
+          <SkeletonBox className="h-8 w-24 rounded-full" />
+          <SkeletonBox className="h-8 w-28 rounded-full" />
+          <SkeletonBox className="h-8 w-24 rounded-full" />
+        </div>
+      ) : (zones.length > 0 || permissions.canManageTablesAndQr) && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -625,9 +626,12 @@ export default function TablesManager() {
       <section>
         <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900">
           <Utensils className="h-4 w-4 text-emerald-600" />
-          Dine-In Tables ({visibleTables.length})
+          Dine-In Tables {!loading && `(${visibleTables.length})`}
         </h2>
 
+        {loading ? (
+          <TablesCardsSkeleton count={6} />
+        ) : (
         <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleTables.map((table) => {
             const title = formatTableTitle(table.tableNumber);
@@ -823,6 +827,11 @@ export default function TablesManager() {
                           {activeOrder.totalFormatted}
                         </span>
                       </div>
+                      {(activeOrder.tipAmount ?? 0) > 0 && activeOrder.tipFormatted && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-800">
+                          Includes waiter tip: {activeOrder.tipFormatted}
+                        </p>
+                      )}
                       <div className="mt-2 flex items-center gap-2">
                         {permissions.canPrintBill && (
                           <button
@@ -912,6 +921,7 @@ export default function TablesManager() {
             );
           })}
         </div>
+        )}
       </section>
 
       {/* On-Demand QR Code Modal */}

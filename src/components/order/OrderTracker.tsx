@@ -16,6 +16,7 @@ import type { OrderDetail } from "@/model/order.model";
 import { OrderTrackerSkeleton } from "@/components/ui/Skeleton";
 import { fetchOrderByNumber, submitOrderTip } from "@/services/customer.service";
 import { API_ENDPOINTS, ORDER_TRACKER_STEPS } from "@/utils/constants";
+import { formatMoney } from "@/utils/common";
 
 const TIP_PRESETS = [5000, 10000, 20000, 50000];
 
@@ -271,9 +272,21 @@ export default function OrderTracker({ orderNumber }: { orderNumber: string }) {
                 <span>-{order.discountFormatted}</span>
               </div>
             )}
+            {order.tip && (
+              <div className="flex justify-between text-amber-700">
+                <span>
+                  Waiter Tip{order.servedByName ? ` (${order.servedByName})` : ""}
+                </span>
+                <span>{order.tip.amountFormatted}</span>
+              </div>
+            )}
             <div className="flex justify-between pt-2 text-base font-bold text-slate-900">
               <span>Total</span>
-              <span>{order.totalFormatted}</span>
+              <span>
+                {order.tip
+                  ? formatMoney(order.totalAmount + order.tip.amount, order.currencyCode)
+                  : order.totalFormatted}
+              </span>
             </div>
           </div>
         </div>

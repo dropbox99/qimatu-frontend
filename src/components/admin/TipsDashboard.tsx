@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Coins, Heart, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useStaff } from "@/components/admin/StaffAuthGate";
-import { KpiCardsSkeleton, TableRowsSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonBox, TableBodySkeletonRows } from "@/components/ui/Skeleton";
 import type { TipAccumulationResponse } from "@/model/tip.model";
 import { fetchTipAccumulation } from "@/services/tip.service";
 
@@ -96,13 +96,6 @@ export default function TipsDashboard() {
       </div>
 
       {/* KPI Summary Cards */}
-      {loading && !data ? (
-        <div className="space-y-6">
-          <KpiCardsSkeleton count={3} />
-          <TableRowsSkeleton rows={5} cols={isWaiter ? 5 : 6} />
-        </div>
-      ) : (
-        <>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -111,9 +104,13 @@ export default function TipsDashboard() {
             </span>
             <Coins className="h-5 w-5 text-amber-600" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">
-            {data?.totalFormatted ?? "Rp 0"}
-          </p>
+          {loading && !data ? (
+            <SkeletonBox className="mt-2.5 h-8 w-32" />
+          ) : (
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">
+              {data?.totalFormatted ?? "Rp 0"}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -123,9 +120,13 @@ export default function TipsDashboard() {
             </span>
             <Heart className="h-5 w-5 text-rose-500" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">
-            {data?.totalTipsCount ?? 0}
-          </p>
+          {loading && !data ? (
+            <SkeletonBox className="mt-2.5 h-8 w-16" />
+          ) : (
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">
+              {data?.totalTipsCount ?? 0}
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -135,9 +136,13 @@ export default function TipsDashboard() {
             </span>
             <TrendingUp className="h-5 w-5 text-emerald-600" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">
-            {data?.averageFormatted ?? "Rp 0"}
-          </p>
+          {loading && !data ? (
+            <SkeletonBox className="mt-2.5 h-8 w-28" />
+          ) : (
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">
+              {data?.averageFormatted ?? "Rp 0"}
+            </p>
+          )}
         </div>
       </div>
 
@@ -146,10 +151,27 @@ export default function TipsDashboard() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <Users className="h-4 w-4 text-slate-600" />
-            Accumulation by Waiter ({data?.waiters.length ?? 0})
+            Accumulation by Waiter {!loading && `(${data?.waiters.length ?? 0})`}
           </h2>
 
-          {!data || data.waiters.length === 0 ? (
+          {loading && !data ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="pb-2.5 font-semibold">Waiter</th>
+                    <th className="pb-2.5 font-semibold">Username</th>
+                    <th className="pb-2.5 text-right font-semibold">Tips Count</th>
+                    <th className="pb-2.5 text-right font-semibold">Average Tip</th>
+                    <th className="pb-2.5 text-right font-semibold">Total Accumulated</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  <TableBodySkeletonRows rows={3} cols={5} />
+                </tbody>
+              </table>
+            </div>
+          ) : !data || data.waiters.length === 0 ? (
             <p className="mt-4 text-sm text-slate-500">
               No waiter tips recorded for the selected period yet.
             </p>
@@ -187,10 +209,29 @@ export default function TipsDashboard() {
       {/* Recent Tips Log */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">
-          {isWaiter ? "My Tip History" : "Recent Tips Log"} ({data?.tips.length ?? 0})
+          {isWaiter ? "My Tip History" : "Recent Tips Log"}{" "}
+          {!loading && `(${data?.tips.length ?? 0})`}
         </h2>
 
-        {!data || data.tips.length === 0 ? (
+        {loading && !data ? (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                  <th className="pb-2.5 font-semibold">Date</th>
+                  <th className="pb-2.5 font-semibold">Order</th>
+                  <th className="pb-2.5 font-semibold">Table</th>
+                  {!isWaiter && <th className="pb-2.5 font-semibold">Waiter</th>}
+                  <th className="pb-2.5 font-semibold">Guest Note</th>
+                  <th className="pb-2.5 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <TableBodySkeletonRows rows={4} cols={isWaiter ? 5 : 6} />
+              </tbody>
+            </table>
+          </div>
+        ) : !data || data.tips.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">
             No tips found for the selected date range.
           </p>
@@ -233,8 +274,6 @@ export default function TipsDashboard() {
           </div>
         )}
       </section>
-        </>
-      )}
     </div>
   );
 }

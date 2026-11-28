@@ -10,6 +10,8 @@ export interface ActiveTableOrder {
   status: string;
   paymentStatus: string;
   totalFormatted: string;
+  tipAmount?: number;
+  tipFormatted?: string | null;
   billPrintedAt: string | null;
   assignedWaiterStaffId?: string | null;
   assignedWaiterName?: string | null;
@@ -36,6 +38,8 @@ export interface ActiveTakeawayOrder {
   status: string;
   paymentStatus: string;
   totalFormatted: string;
+  tipAmount?: number;
+  tipFormatted?: string | null;
   billPrintedAt: string | null;
   createdAt: string;
 }

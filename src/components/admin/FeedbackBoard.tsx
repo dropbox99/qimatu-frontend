@@ -6,13 +6,14 @@ import { CardsGridSkeleton } from "@/components/ui/Skeleton";
 import type { CustomerInquiry } from "@/model/inquiry.model";
 import { fetchAdminInquiries } from "@/services/inquiry.service";
 import {
-  API_ENDPOINTS,
   INQUIRY_STATUSES,
   INQUIRY_TYPE_LABELS,
   type InquiryStatus,
 } from "@/utils/constants";
+import { useStaff } from "./StaffAuthGate";
 
 export default function FeedbackBoard() {
+  const { subscribeAdminEvents } = useStaff();
   const [statusFilter, setStatusFilter] = useState<InquiryStatus | "">("");
   const [inquiries, setInquiries] = useState<CustomerInquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,12 +29,8 @@ export default function FeedbackBoard() {
 
   useEffect(() => {
     loadFeedback();
-    const es = new EventSource(API_ENDPOINTS.adminEvents);
-    const refresh = () => loadFeedback();
-    es.addEventListener("inquiry.created", refresh);
-    es.addEventListener("inquiry.updated", refresh);
-    return () => es.close();
-  }, [loadFeedback]);
+    return subscribeAdminEvents(["inquiry.created", "inquiry.updated"], loadFeedback);
+  }, [loadFeedback, subscribeAdminEvents]);
 
   const unresolvedCount = inquiries.filter((i) => i.status !== "RESOLVED").length;
 

@@ -19,7 +19,7 @@ import {
   updateAdminOrderStatus,
 } from "@/services/admin.service";
 import { API_ENDPOINTS, NEXT_ORDER_STATUS, type OrderStatus } from "@/utils/constants";
-import { KdsBoardSkeleton } from "@/components/ui/Skeleton";
+import { KdsTicketsSkeleton } from "@/components/ui/Skeleton";
 import { useStaff } from "./StaffAuthGate";
 
 function canRoleCheckItem(role: string, prepStation: string): boolean {
@@ -29,7 +29,7 @@ function canRoleCheckItem(role: string, prepStation: string): boolean {
 }
 
 export default function KdsBoard() {
-  const { staff, permissions } = useStaff();
+  const { staff, permissions, subscribeAdminEvents } = useStaff();
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -47,20 +47,17 @@ export default function KdsBoard() {
   useEffect(() => {
     loadOrders();
 
-    const eventSource = new EventSource(API_ENDPOINTS.adminEvents);
-    const refresh = () => {
-      loadOrders();
-    };
-    eventSource.addEventListener("order.created", refresh);
-    eventSource.addEventListener("order.status_changed", refresh);
-    eventSource.addEventListener("order.paid", refresh);
+    const unsubscribe = subscribeAdminEvents(
+      ["order.created", "order.status_changed", "order.paid"],
+      loadOrders
+    );
 
     const timer = setInterval(loadOrders, 5000);
     return () => {
-      eventSource.close();
+      unsubscribe();
       clearInterval(timer);
     };
-  }, [loadOrders]);
+  }, [loadOrders, subscribeAdminEvents]);
 
   async function handleStatusChange(id: string, status: OrderStatus) {
     setBusyId(id);
@@ -108,10 +105,6 @@ export default function KdsBoard() {
       !(order.status === "COMPLETED" && order.paymentStatus === "PAID")
   );
 
-  if (loading) {
-    return <KdsBoardSkeleton />;
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -142,7 +135,9 @@ export default function KdsBoard() {
         <div className="rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</div>
       )}
 
-      {activeOrders.length === 0 ? (
+      {loading ? (
+        <KdsTicketsSkeleton count={3} />
+      ) : activeOrders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <ChefHat className="mx-auto h-10 w-10 text-slate-300" />
           <p className="mt-3 text-sm font-semibold text-slate-700">All caught up — no active orders</p>

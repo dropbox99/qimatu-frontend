@@ -151,6 +151,13 @@ export default function BillReceiptModal({
                 )}</span></div>`
               : ""
           }
+          ${
+            (receipt.tipAmount ?? 0) > 0
+              ? `<div class="row"><span>${escapeHtml(
+                  receipt.tipWaiterName ? `Waiter Tip (${receipt.tipWaiterName})` : "Waiter Tip"
+                )}</span><span>${escapeHtml(formatMoney(receipt.tipAmount!, currency))}</span></div>`
+              : ""
+          }
           <div class="divider"></div>
           <div class="row total"><span>TOTAL</span><span>${escapeHtml(formatMoney(receipt.totalAmount, currency))}</span></div>
           <div class="divider"></div>
@@ -272,6 +279,14 @@ export default function BillReceiptModal({
               <div className="flex justify-between text-emerald-700">
                 <span>Discount</span>
                 <span>-{formatMoney(receipt.discountAmount, currency)}</span>
+              </div>
+            )}
+            {(receipt.tipAmount ?? 0) > 0 && (
+              <div className="flex justify-between text-amber-800">
+                <span>
+                  {receipt.tipWaiterName ? `Waiter Tip (${receipt.tipWaiterName})` : "Waiter Tip"}
+                </span>
+                <span>{formatMoney(receipt.tipAmount!, currency)}</span>
               </div>
             )}
           </div>

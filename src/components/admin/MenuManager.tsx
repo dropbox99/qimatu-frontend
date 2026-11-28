@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { ImageIcon, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import type {
   AdminMenuCategory,
   AdminMenuItem,
@@ -15,7 +15,7 @@ import {
   updateMenuItem,
   type MenuItemFormPayload,
 } from "@/services/menu.service";
-import { TableRowsSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonBox, TableBodySkeletonRows } from "@/components/ui/Skeleton";
 import { PREP_STATIONS, type PrepStation } from "@/utils/constants";
 import { useStaff } from "./StaffAuthGate";
 
@@ -25,6 +25,7 @@ const EMPTY_FORM = (defaultCategoryId: string): MenuItemFormPayload => ({
   name: "",
   description: "",
   basePrice: 30000,
+  imageUrl: null,
   prepStation: "BARISTA",
   prepTimeMinutes: 5,
   isAvailable: true,
@@ -81,6 +82,7 @@ export default function MenuManager() {
       name: item.name,
       description: item.description,
       basePrice: item.basePrice,
+      imageUrl: item.imageUrl ?? null,
       prepStation: item.prepStation,
       prepTimeMinutes: item.prepTimeMinutes,
       isAvailable: item.isAvailable,
@@ -105,6 +107,44 @@ export default function MenuManager() {
     await loadMenu();
   }
 
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image file."));
+          img.onload = () => {
+            const maxDim = 800;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              reject(new Error("Canvas not supported."));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      setForm((prev) => ({ ...prev, imageUrl: dataUrl }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to process image.");
+    } finally {
+      e.target.value = "";
+    }
+  }
+
   async function handleSaveItem(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -113,6 +153,7 @@ export default function MenuManager() {
       sku: form.sku?.trim() || null,
       name: form.name.trim(),
       description: form.description?.trim() ?? "",
+      imageUrl: form.imageUrl?.trim() || null,
     };
 
     const res = editingId
@@ -216,39 +257,44 @@ export default function MenuManager() {
 
       {/* Category Filter Pills */}
       {loading ? (
-        <TableRowsSkeleton rows={6} cols={5} />
+        <div className="flex flex-wrap gap-2">
+          <SkeletonBox className="h-7 w-16 rounded-full" />
+          <SkeletonBox className="h-7 w-24 rounded-full" />
+          <SkeletonBox className="h-7 w-28 rounded-full" />
+          <SkeletonBox className="h-7 w-20 rounded-full" />
+        </div>
       ) : (
-      <>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setSelectedCategoryId("ALL")}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-            selectedCategoryId === "ALL"
-              ? "bg-slate-900 text-white"
-              : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          All ({items.length})
-        </button>
-        {categories.map((cat) => {
-          const count = items.filter((i) => i.categoryId === cat.id).length;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategoryId(cat.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                selectedCategoryId === cat.id
-                  ? "bg-slate-900 text-white"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {cat.name} ({count})
-            </button>
-          );
-        })}
-      </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryId("ALL")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+              selectedCategoryId === "ALL"
+                ? "bg-slate-900 text-white"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            All ({items.length})
+          </button>
+          {categories.map((cat) => {
+            const count = items.filter((i) => i.categoryId === cat.id).length;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategoryId(cat.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                  selectedCategoryId === cat.id
+                    ? "bg-slate-900 text-white"
+                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {cat.name} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Items Table */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -265,15 +311,34 @@ export default function MenuManager() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {visibleItems.map((item) => (
+            {loading ? (
+              <TableBodySkeletonRows rows={6} cols={7} />
+            ) : (
+            visibleItems.map((item) => (
               <tr key={item.id} className={!item.isAvailable ? "bg-slate-50/60 opacity-70" : ""}>
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-slate-900">{item.name}</div>
-                  {item.description && (
-                    <div className="max-w-xs truncate text-xs text-slate-500">
-                      {item.description}
+                  <div className="flex items-center gap-3">
+                    {item.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-300">
+                        <ImageIcon className="h-4 w-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">{item.name}</div>
+                      {item.description && (
+                        <div className="max-w-xs truncate text-xs text-slate-500">
+                          {item.description}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-xs text-slate-600">
                   {categoryNameById.get(item.categoryId) ?? "—"}
@@ -354,12 +419,11 @@ export default function MenuManager() {
                   )}
                 </td>
               </tr>
-            ))}
+            ))
+            )}
           </tbody>
         </table>
       </div>
-      </>
-      )}
 
       {/* Add / Edit Item Modal */}
       {modalOpen && (
@@ -464,6 +528,62 @@ export default function MenuManager() {
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                   />
+                </div>
+
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Menu Photo (Optional)
+                  </label>
+                  <div className="mt-1.5 space-y-2">
+                    <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50">
+                      {form.imageUrl ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={form.imageUrl}
+                            alt="Preview"
+                            className="h-full w-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setForm({ ...form, imageUrl: null })}
+                            className="absolute right-2 top-2 rounded-lg bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-900"
+                          >
+                            Remove
+                          </button>
+                        </>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1 text-slate-400">
+                          <ImageIcon className="h-7 w-7" />
+                          <span className="text-xs">Upload a photo or paste an image URL</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload Photo
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <input
+                        type="url"
+                        value={
+                          form.imageUrl && !form.imageUrl.startsWith("data:")
+                            ? form.imageUrl
+                            : ""
+                        }
+                        onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                        placeholder="Or paste https://... image URL"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 

@@ -5,13 +5,14 @@ import { CheckCircle2, MessageSquare, Send, Utensils, X } from "lucide-react";
 import type { CustomerInquiry } from "@/model/inquiry.model";
 import { fetchAdminInquiries, updateAdminInquiry } from "@/services/inquiry.service";
 import {
-  API_ENDPOINTS,
   INQUIRY_STATUSES,
   INQUIRY_TYPE_LABELS,
   type InquiryStatus,
 } from "@/utils/constants";
+import { useStaff } from "./StaffAuthGate";
 
 export default function WaiterFeedbackDrawer() {
+  const { subscribeAdminEvents } = useStaff();
   const [open, setOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<InquiryStatus | "">("");
   const [items, setItems] = useState<CustomerInquiry[]>([]);
@@ -27,12 +28,8 @@ export default function WaiterFeedbackDrawer() {
 
   useEffect(() => {
     loadAll();
-    const es = new EventSource(API_ENDPOINTS.adminEvents);
-    const refresh = () => loadAll();
-    es.addEventListener("inquiry.created", refresh);
-    es.addEventListener("inquiry.updated", refresh);
-    return () => es.close();
-  }, [loadAll]);
+    return subscribeAdminEvents(["inquiry.created", "inquiry.updated"], loadAll);
+  }, [loadAll, subscribeAdminEvents]);
 
   async function handleUpdate(inq: CustomerInquiry, nextStatus: InquiryStatus) {
     setBusyId(inq.id);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KpiCardsSkeleton, TableRowsSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonBox, TableBodySkeletonRows } from "@/components/ui/Skeleton";
 import type { OrderInquiryResponse } from "@/model/inquiry.model";
 import { fetchOrderInquiry } from "@/services/inquiry.service";
 import {
@@ -159,45 +159,52 @@ export default function SalesInquiryBoard() {
       </div>
 
       {/* Summary KPIs */}
-      {loading && !orderReport ? (
-        <>
-          <KpiCardsSkeleton count={4} />
-          <TableRowsSkeleton rows={6} cols={6} />
-        </>
-      ) : (
-        <>
-      {orderReport && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Matched Orders</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Matched Orders</p>
+          {loading && !orderReport ? (
+            <SkeletonBox className="mt-2 h-8 w-16" />
+          ) : (
             <p className="mt-1 text-2xl font-extrabold text-slate-900">
-              {orderReport.summary.totalOrders}
+              {orderReport?.summary.totalOrders ?? 0}
             </p>
-          </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
-            <p className="text-xs font-semibold text-emerald-700">
-              Paid Revenue ({orderReport.summary.paidOrders})
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-emerald-900">
-              {orderReport.summary.paidRevenueFormatted}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
-            <p className="text-xs font-semibold text-amber-700">
-              Unpaid Balance ({orderReport.summary.unpaidOrders})
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-900">
-              {orderReport.summary.unpaidRevenueFormatted}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Gross Sales</p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-900">
-              {orderReport.summary.grossRevenueFormatted}
-            </p>
-          </div>
+          )}
         </div>
-      )}
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold text-emerald-700">
+            Paid Revenue {orderReport ? `(${orderReport.summary.paidOrders})` : ""}
+          </p>
+          {loading && !orderReport ? (
+            <SkeletonBox className="mt-2 h-8 w-28" />
+          ) : (
+            <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+              {orderReport?.summary.paidRevenueFormatted ?? "Rp 0"}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold text-amber-700">
+            Unpaid Balance {orderReport ? `(${orderReport.summary.unpaidOrders})` : ""}
+          </p>
+          {loading && !orderReport ? (
+            <SkeletonBox className="mt-2 h-8 w-28" />
+          ) : (
+            <p className="mt-1 text-2xl font-extrabold text-amber-900">
+              {orderReport?.summary.unpaidRevenueFormatted ?? "Rp 0"}
+            </p>
+          )}
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Gross Sales</p>
+          {loading && !orderReport ? (
+            <SkeletonBox className="mt-2 h-8 w-28" />
+          ) : (
+            <p className="mt-1 text-2xl font-extrabold text-slate-900">
+              {orderReport?.summary.grossRevenueFormatted ?? "Rp 0"}
+            </p>
+          )}
+        </div>
+      </div>
 
       {/* Orders Table */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -213,54 +220,58 @@ export default function SalesInquiryBoard() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {(orderReport?.orders ?? []).map((order) => (
-              <tr key={order.id}>
-                <td className="px-4 py-3">
-                  <div className="font-bold text-slate-900">{order.orderNumber}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {new Date(order.createdAt).toLocaleString()}
-                    {order.customerName ? ` • ${order.customerName}` : ""}
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-xs font-semibold text-slate-700">
-                  {order.orderType === "TAKEAWAY" ? "TAKE-AWAY" : `Table ${order.tableNumber}`}
-                </td>
-                <td className="px-4 py-3 text-xs text-slate-600">
-                  {order.items.map((it) => `${it.quantity}× ${it.name}`).join(", ")}
-                </td>
-                <td className="px-4 py-3">
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                    {order.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded px-2 py-0.5 text-[11px] font-bold ${
-                      order.paymentStatus === "PAID"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {order.paymentStatus}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right font-bold text-slate-900">
-                  {order.totalFormatted}
-                </td>
-              </tr>
-            ))}
-            {(orderReport?.orders.length ?? 0) === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
-                  No matching orders found.
-                </td>
-              </tr>
+            {loading && !orderReport ? (
+              <TableBodySkeletonRows rows={6} cols={6} />
+            ) : (
+              <>
+                {(orderReport?.orders ?? []).map((order) => (
+                  <tr key={order.id}>
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-slate-900">{order.orderNumber}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {new Date(order.createdAt).toLocaleString()}
+                        {order.customerName ? ` • ${order.customerName}` : ""}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold text-slate-700">
+                      {order.orderType === "TAKEAWAY" ? "TAKE-AWAY" : `Table ${order.tableNumber}`}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {order.items.map((it) => `${it.quantity}× ${it.name}`).join(", ")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                        {order.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                          order.paymentStatus === "PAID"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {order.paymentStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-slate-900">
+                      {order.totalFormatted}
+                    </td>
+                  </tr>
+                ))}
+                {(orderReport?.orders.length ?? 0) === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
+                      No matching orders found.
+                    </td>
+                  </tr>
+                )}
+              </>
             )}
           </tbody>
         </table>
       </div>
-        </>
-      )}
     </div>
   );
 }

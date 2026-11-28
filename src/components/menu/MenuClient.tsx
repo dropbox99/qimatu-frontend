@@ -95,11 +95,7 @@ export default function MenuClient({
 
   function handleItemAddClick(item: MenuItem) {
     if (!item.isAvailable) return;
-    if (item.modifierGroups.length > 0) {
-      setCustomizingItem(item);
-    } else {
-      addEntryToCart(item, [], 1);
-    }
+    setCustomizingItem(item);
   }
 
   async function handleEndSession() {
@@ -184,38 +180,54 @@ export default function MenuClient({
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${
-                      !item.isAvailable ? "opacity-55" : ""
+                    onClick={() => item.isAvailable && setCustomizingItem(item)}
+                    className={`flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition ${
+                      item.isAvailable
+                        ? "cursor-pointer hover:border-slate-300"
+                        : "opacity-55"
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-slate-900">{item.name}</h3>
-                        {!item.isAvailable && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
-                            Sold Out
-                          </span>
-                        )}
-                      </div>
-                      {item.description && (
-                        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                          {item.description}
-                        </p>
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      {item.imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="h-16 w-16 shrink-0 rounded-xl border border-slate-100 object-cover"
+                        />
                       )}
-                      <div className="mt-2 flex items-center gap-2">
-                        <p className="text-sm font-bold text-slate-900">
-                          {item.basePriceFormatted}
-                        </p>
-                        {item.modifierGroups.length > 0 && (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                            <SlidersHorizontal className="h-3 w-3" />
-                            Customizable
-                          </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-slate-900">{item.name}</h3>
+                          {!item.isAvailable && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                              Sold Out
+                            </span>
+                          )}
+                        </div>
+                        {item.description && (
+                          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                            {item.description}
+                          </p>
                         )}
+                        <div className="mt-2 flex items-center gap-2">
+                          <p className="text-sm font-bold text-slate-900">
+                            {item.basePriceFormatted}
+                          </p>
+                          {item.modifierGroups.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                              <SlidersHorizontal className="h-3 w-3" />
+                              Customizable
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div
+                      className="flex items-center gap-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {!item.isAvailable ? (
                         <span className="text-xs font-medium text-slate-400">Unavailable</span>
                       ) : simpleEntry ? (
