@@ -14,6 +14,7 @@ export interface ActiveTableOrder {
   tipFormatted?: string | null;
   preferredPaymentMethod?: "QRIS" | "CASH" | null;
   billPrintedAt: string | null;
+  billHandedAt?: string | null;
   assignedWaiterStaffId?: string | null;
   assignedWaiterName?: string | null;
 }

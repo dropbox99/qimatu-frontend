@@ -33,6 +33,7 @@ import {
   createAdminZone,
   deleteAdminZone,
   fetchAdminTables,
+  markAdminOrderBillHanded,
   payAdminOrderCash,
   printAdminOrderBill,
   rotateAdminQrCode,
@@ -338,6 +339,23 @@ export default function TablesManager() {
     }
   }
 
+  async function handleMarkBillHanded(orderId: string, orderNumber: string) {
+    setBusyId(orderId);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await markAdminOrderBillHanded(orderId);
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      setNotice(`Bill handed for ${orderNumber} — cashier payment unlocked.`);
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleGenerateQris(orderId: string) {
     setBusyId(orderId);
     setError(null);
@@ -570,9 +588,17 @@ export default function TablesManager() {
                     {permissions.canPrintBill && (
                       <button
                         type="button"
-                        disabled={busyId === ord.id}
+                        disabled={
+                          busyId === ord.id ||
+                          (ord.status !== "READY" && ord.status !== "COMPLETED")
+                        }
+                        title={
+                          ord.status !== "READY" && ord.status !== "COMPLETED"
+                            ? "Available once the order is READY"
+                            : "Print customer bill"
+                        }
                         onClick={() => handlePrintOrderBill(ord.id, ord.orderNumber)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Printer className="h-3.5 w-3.5" />
                         Print Bill
@@ -891,98 +917,171 @@ export default function TablesManager() {
                       );
                     })()}
 
-                  {/* Cashier & Admin Billing Controls on Occupied Tables */}
-                  {activeOrder && (permissions.canPrintBill || permissions.canPayOrder) && (
-                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-800">
-                            {activeOrder.orderNumber}
-                          </span>
-                          {activeOrder.preferredPaymentMethod && (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                activeOrder.preferredPaymentMethod === "QRIS"
-                                  ? "bg-sky-100 text-sky-800"
-                                  : "bg-emerald-100 text-emerald-800"
-                              }`}
-                            >
-                              Prefers {activeOrder.preferredPaymentMethod}
+                  {/* Waiter & Admin: Hand Printed Bill to Guest (Unlocks Cashier Payment) */}
+                  {activeOrder &&
+                    activeOrder.status === "COMPLETED" &&
+                    activeOrder.paymentStatus === "UNPAID" &&
+                    !activeOrder.billHandedAt &&
+                    permissions.canCompleteServedOrder && (() => {
+                      const isAssignedToAnotherWaiter =
+                        staff.role === "SERVER" &&
+                        Boolean(activeOrder.assignedWaiterStaffId) &&
+                        activeOrder.assignedWaiterStaffId !== staff.id;
+
+                      if (isAssignedToAnotherWaiter) {
+                        return (
+                          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              {activeOrder.orderNumber} completed — Bill pending handoff
                             </span>
-                          )}
-                        </div>
-                        <span className="font-extrabold text-slate-900">
-                          {activeOrder.totalFormatted}
-                        </span>
-                      </div>
-                      {(activeOrder.tipAmount ?? 0) > 0 && activeOrder.tipFormatted && (
-                        <p className="mt-1 text-[11px] font-medium text-amber-800">
-                          Includes waiter tip: {activeOrder.tipFormatted}
-                        </p>
-                      )}
-                      <div className="mt-2 flex items-center gap-2">
-                        {permissions.canPrintBill && (
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              Handled by{" "}
+                              <strong>{activeOrder.assignedWaiterName ?? "another waiter"}</strong>
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-emerald-900">
+                              {activeOrder.orderNumber} — Order Confirmed
+                            </span>
+                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                              Hand Bill
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-emerald-800/80">
+                            Hand the printed bill to the guest to unlock cashier payment.
+                          </p>
                           <button
                             type="button"
                             disabled={busyId === activeOrder.id}
                             onClick={() =>
-                              handlePrintOrderBill(activeOrder.id, activeOrder.orderNumber)
+                              handleMarkBillHanded(activeOrder.id, activeOrder.orderNumber)
                             }
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                           >
-                            <Printer className="h-3.5 w-3.5" />
-                            Print Bill
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Mark Bill Handed to Guest
                           </button>
+                        </div>
+                      );
+                    })()}
+
+                  {/* Cashier & Admin Billing Controls on Occupied Tables */}
+                  {activeOrder && (permissions.canPrintBill || permissions.canPayOrder) && (() => {
+                    const isCompleted = activeOrder.status === "COMPLETED";
+                    const isBillHanded = Boolean(activeOrder.billHandedAt);
+                    const canProcessPayment = isCompleted && isBillHanded;
+
+                    return (
+                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-800">
+                              {activeOrder.orderNumber}
+                            </span>
+                            {activeOrder.preferredPaymentMethod && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  activeOrder.preferredPaymentMethod === "QRIS"
+                                    ? "bg-sky-100 text-sky-800"
+                                    : "bg-emerald-100 text-emerald-800"
+                                }`}
+                              >
+                                Prefers {activeOrder.preferredPaymentMethod}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-extrabold text-slate-900">
+                            {activeOrder.totalFormatted}
+                          </span>
+                        </div>
+                        {(activeOrder.tipAmount ?? 0) > 0 && activeOrder.tipFormatted && (
+                          <p className="mt-1 text-[11px] font-medium text-amber-800">
+                            Includes waiter tip: {activeOrder.tipFormatted}
+                          </p>
                         )}
-                        {permissions.canPayOrder && activeOrder.paymentStatus === "UNPAID" && (
-                          <>
+                        {!isCompleted ? (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            Waiting for guest to confirm &amp; complete order before printing bill.
+                          </p>
+                        ) : !isBillHanded && activeOrder.paymentStatus === "UNPAID" ? (
+                          <p className="mt-1 text-[11px] text-amber-800">
+                            Print bill &amp; wait for waiter to hand it to guest before payment.
+                          </p>
+                        ) : null}
+                        <div className="mt-2 flex items-center gap-2">
+                          {permissions.canPrintBill && (
                             <button
                               type="button"
-                              disabled={
-                                busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
-                              }
+                              disabled={busyId === activeOrder.id || !isCompleted}
                               title={
-                                activeOrder.status !== "COMPLETED"
-                                  ? "Available once the guest confirms the order (COMPLETED)"
-                                  : "Show live Midtrans QRIS for customer to scan"
-                              }
-                              onClick={() => handleGenerateQris(activeOrder.id)}
-                              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                                activeOrder.preferredPaymentMethod === "QRIS"
-                                  ? "bg-sky-600 text-white hover:bg-sky-700"
-                                  : "border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                              }`}
-                            >
-                              <QrCode className="h-3.5 w-3.5" />
-                              QRIS
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                busyId === activeOrder.id || activeOrder.status !== "COMPLETED"
-                              }
-                              title={
-                                activeOrder.status !== "COMPLETED"
-                                  ? "Available once the guest confirms the order (COMPLETED)"
-                                  : "Mark order as paid (Cash)"
+                                !isCompleted
+                                  ? "Available once the guest confirms and completes the order"
+                                  : "Print final customer bill"
                               }
                               onClick={() =>
-                                handleMarkOrderPaid(activeOrder.id, activeOrder.orderNumber)
+                                handlePrintOrderBill(activeOrder.id, activeOrder.orderNumber)
                               }
-                              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                                activeOrder.preferredPaymentMethod === "CASH"
-                                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                  : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                              }`}
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              <Banknote className="h-3.5 w-3.5" />
-                              Mark Paid
+                              <Printer className="h-3.5 w-3.5" />
+                              Print Bill
                             </button>
-                          </>
-                        )}
+                          )}
+                          {permissions.canPayOrder && activeOrder.paymentStatus === "UNPAID" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId === activeOrder.id || !canProcessPayment}
+                                title={
+                                  !isCompleted
+                                    ? "Available once the guest confirms the order (COMPLETED)"
+                                    : !isBillHanded
+                                    ? "Waiting for waiter to hand the bill to the guest"
+                                    : "Show live Midtrans QRIS for customer to scan"
+                                }
+                                onClick={() => handleGenerateQris(activeOrder.id)}
+                                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  activeOrder.preferredPaymentMethod === "QRIS"
+                                    ? "bg-sky-600 text-white hover:bg-sky-700"
+                                    : "border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                                }`}
+                              >
+                                <QrCode className="h-3.5 w-3.5" />
+                                QRIS
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === activeOrder.id || !canProcessPayment}
+                                title={
+                                  !isCompleted
+                                    ? "Available once the guest confirms the order (COMPLETED)"
+                                    : !isBillHanded
+                                    ? "Waiting for waiter to hand the bill to the guest"
+                                    : "Mark order as paid (Cash)"
+                                }
+                                onClick={() =>
+                                  handleMarkOrderPaid(activeOrder.id, activeOrder.orderNumber)
+                                }
+                                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  activeOrder.preferredPaymentMethod === "CASH"
+                                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                    : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                                }`}
+                              >
+                                <Banknote className="h-3.5 w-3.5" />
+                                Mark Paid
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* QR & Scan Actions (disabled while table is OCCUPIED or CLEANING) */}

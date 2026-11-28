@@ -111,6 +111,7 @@ export const API_ENDPOINTS = {
   adminEvents: "/api/admin/events",
   adminOrders: "/api/admin/orders",
   adminOrderStatus: (id: string) => `/api/admin/orders/${id}/status`,
+  adminOrderBillHanded: (id: string) => `/api/admin/orders/${id}/bill-handed`,
   adminOrderItemPrepared: (id: string) => `/api/admin/order-items/${id}/prepared`,
   adminOrderPay: (id: string) => `/api/admin/orders/${id}/pay`,
   adminOrderMidtransQris: (id: string) => `/api/admin/orders/${id}/midtrans/qris`,

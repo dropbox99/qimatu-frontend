@@ -206,6 +206,23 @@ export interface AdminMidtransQrisPayload {
   expiryTime: string | null;
 }
 
+export async function markAdminOrderBillHanded(
+  orderId: string
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const res = await fetch(API_ENDPOINTS.adminOrderBillHanded(orderId), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    return {
+      ok: false,
+      message: data.message || data.error || "Could not mark bill as handed.",
+    };
+  }
+  return { ok: true };
+}
+
 export async function createAdminMidtransQris(
   orderId: string
 ): Promise<{ ok: true; qris: AdminMidtransQrisPayload } | { ok: false; message: string }> {
